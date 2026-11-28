@@ -33,6 +33,10 @@ jobs:
           mkdir -p /tmp/radiscale-test
           javac -d /tmp/radiscale-test app/src/main/java/com/radiscale/app/PerformanceProfile.java tests/ProfileTest.java
           java -cp /tmp/radiscale-test ProfileTest
+      - name: Test engine recovery decision rules
+        run: |
+          javac -d /tmp/radiscale-test app/src/main/java/com/radiscale/app/EngineRepairPolicy.java tests/EngineRepairTest.java
+          java -cp /tmp/radiscale-test EngineRepairTest
       - run: gradle --no-daemon assembleDebug
       - name: Verify native engine architectures
         run: |
@@ -102,7 +106,7 @@ jobs:
           - Automatic chipset and RAM-based software performance profiles.
           - 720p–8K, 60/90/120 FPS, 15–1000 Mbps target bitrate.
           - Aspect ratio preservation, audio filters, ten-language basic UI, DCIM/radiscale output.
-          - Bundled FFmpeg engine; no Termux required.
+          - Bundled FFmpeg engine; no Termux required. FFmpeg/FFprobe startup checks and one-time official APK repair redirect only if engine checks fail.
 
           CI verified APK signature, native architectures and profile tests. Actual device rendering is not yet validated.
           HDR10 is experimental; HDR10+, HLG, hardware encoding and 32-bit ABIs remain incomplete.
