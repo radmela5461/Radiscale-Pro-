@@ -41,7 +41,7 @@ public class RenderService extends Service {
    if(sourceHDR)throw new IOException("HDR source preservation / tone mapping not yet validated");
    if(hdr==2)throw new IOException("HDR10+ dynamic metadata not supported");
    if(hdr==1 && (meta.contains("bt2020")||meta.contains("smpte170m")||meta.contains("bt470")))throw new IOException("HDR10 experiment requires BT.709 SDR source");
-   String vf=VideoFilters.sdr(r,Integer.toString(f),i.getBooleanExtra("sharp",true),color);
+   String vf=VideoFilters.sdr(r,Integer.toString(f),i.getBooleanExtra("sharp",true),color,i.getBooleanExtra("motion",true));
    if(hdr==1)vf+=",format=yuv420p,zscale=pin=709:tin=709:min=709:p=2020:t=linear:m=gbr:npl=100,format=gbrpf32le,zscale=p=2020:t=smpte2084:m=2020_ncl:r=limited:npl=100,format=yuv420p10le";
    String enc=hdr==1||i.getBooleanExtra("hevc",false)?"libx265":"libx264";
    DeviceProfile device=new DeviceProfile(this);PerformanceProfile plan=device.plan(i.getIntExtra("performance",0));
@@ -53,7 +53,7 @@ public class RenderService extends Service {
    cmd.add(out.getPath());if(cancelled)throw new IOException("Cancelled");
    java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);java.util.concurrent.atomic.AtomicReference<FFmpegSession> result=new java.util.concurrent.atomic.AtomicReference<>();
    FFmpegSession job=FFmpegKit.executeWithArgumentsAsync(cmd.toArray(new String[0]),s->{result.set(s);done.countDown();},null,stats->{if(millis>0)update("İşleniyor",ordinal+" / "+total,(int)Math.min(99,100.0*stats.getTime()/millis));});sessionId=job.getSessionId();if(cancelled)FFmpegKit.cancel(sessionId);done.await();sessionId=-1;
-   FFmpegSession completed=result.get();if(cancelled||completed==null||!ReturnCode.isSuccess(completed.getReturnCode())||out.length()==0)throw new IOException("FFmpeg failed or cancelled: "+(completed==null?"":completed.getReturnCode()));
+   FFmpegSession completed=result.get();if(cancelled||completed==null||!ReturnCode.isSuccess(completed.getReturnCode())||out.length()==0)throw new IOException("FFmpeg failed or cancelled: "+(completed==null?"":completed.getReturnCode()+" · "+EngineManager.tail(completed.getOutput())));
    String filename="Radiscale_"+new String[]{"720P","1080P","2K","4K","8K"}[r]+"_"+f+"FPS_"+mb+"Mbps_"+System.currentTimeMillis()+".mp4";
    if(Build.VERSION.SDK_INT<29){saveLegacy(out,filename);return;}
    ContentValues cv=new ContentValues();cv.put(MediaStore.Video.Media.DISPLAY_NAME,filename);cv.put(MediaStore.Video.Media.MIME_TYPE,"video/mp4");cv.put(MediaStore.Video.Media.RELATIVE_PATH,"DCIM/radiscale");cv.put(MediaStore.Video.Media.IS_PENDING,1);dest=getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,cv);if(dest==null)throw new IOException("Cannot create output");

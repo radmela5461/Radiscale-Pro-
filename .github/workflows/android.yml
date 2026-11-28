@@ -37,7 +37,21 @@ jobs:
         run: |
           javac -d /tmp/radiscale-test app/src/main/java/com/radiscale/app/EngineRepairPolicy.java tests/EngineRepairTest.java
           java -cp /tmp/radiscale-test EngineRepairTest
-      - run: gradle --no-daemon assembleDebug
+      - run: gradle --no-daemon assembleDebug assembleDebugAndroidTest
+      - name: Enable emulator KVM access
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android native engine smoke test (x86_64)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tests/android-smoke.sh
       - name: Verify native engine architectures
         run: |
           python - <<'PY'
@@ -106,9 +120,10 @@ jobs:
           - Automatic chipset and RAM-based software performance profiles.
           - 720p–8K, 60/90/120 FPS, 15–1000 Mbps target bitrate.
           - Aspect ratio preservation, audio filters, ten-language basic UI, DCIM/radiscale output.
-          - Bundled FFmpeg engine; no Termux required. FFmpeg/FFprobe startup checks and one-time official APK repair redirect only if engine checks fail.
+          - Neon dashboard, original launcher vector icon, video-only media permission and persistent file picker selection.
+          - Separate source/engine diagnostics and real encoding startup test; optional filter capability checks.
 
-          CI verified APK signature, native architectures and profile tests. Actual device rendering is not yet validated.
+          CI verified APK signature, native architectures and profile tests. Android x86_64 emulator native encode and minterpolate smoke test passed. Physical device rendering is not yet validated.
           HDR10 is experimental; HDR10+, HLG, hardware encoding and 32-bit ABIs remain incomplete.
           This is a debug-signed prerelease, not a production-signed release. If Android rejects an update due to different signing certificates, back up app data before removing the previous test build.
           The APK is for private testing. Review FFmpegKit GPL source and redistribution obligations before public distribution.

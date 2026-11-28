@@ -11,8 +11,8 @@ public final class VideoFilters {
         String h="if(gte(dar,1),min("+s+","+l+"/dar),min("+l+","+s+"/dar))";
         return "scale=w='max(2,2*floor("+w+"/2))':h='max(2,2*floor("+h+"/2))':flags=lanczos,setsar=1";
     }
-    public static String sdr(int index, String fps, boolean sharp, int color) {
-        String f="minterpolate=fps="+fps+","+scale(index);
+    public static String sdr(int index, String fps, boolean sharp, int color, boolean motion) {
+        String f=(motion?"minterpolate=fps=":"fps=")+fps+","+scale(index);
         if(sharp) f+=",unsharp=5:5:1.0:5:5:0.0";
         if(color>0) f+=",eq=contrast="+(color==1?"1.05:saturation=1.08":"1.10:saturation=1.15");
         return f;

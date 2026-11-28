@@ -1,6 +1,6 @@
 # Radiscale-Pro-
 
-Android video processing prototype v0.6.0 for multiple manufacturers and Android 8.0+ (API 26), arm64-v8a and x86_64; no phone-model restriction. Not a validated release.
+Android video processing prototype v0.7.0 for multiple manufacturers and Android 8.0+ (API 26), arm64-v8a and x86_64; no phone-model restriction. Not a validated release.
 
 ## APK
 Download the versioned debug-signed APK directly from [GitHub Releases](https://github.com/radmela5461/Radiscale-Pro-/releases) once publishing succeeds. GitHub Actions also retains a ZIP artifact. Main-branch CI publishes a prerelease for each new three-part Android versionName after successful tests, signature and ABI checks; existing releases are preserved. This is not a release signing key. The build requires internet to resolve Gradle and the FFmpegKit AAR. No network permission or Termux is needed by the intended app; the engine is bundled at build time and checked on every launch.
@@ -18,3 +18,6 @@ Automatic chipset detection (SoC strings and hardware identifiers), RAM and CPU 
 
 ## Engine Manager v0.6.0
 Every launch checks FFmpeg and FFprobe, including rooted devices, without invoking root or trusting global binaries. A full filter/encoder inventory and tiny encoding self-test runs once per installation/OS fingerprint and after manual recheck. Healthy engine: no internet/download. Failed engine on supported ABI: once per installation/fingerprint, opens the exact official APK download URL in the user's browser. Private GitHub access requires sign-in; Android installation approval and compatible signing are still required. Manual repair opens Releases and manual recheck is available. No silent installation, embedded credentials, arbitrary native code loading, or support for missing 32-bit ABIs. Root modifications can invalidate the operating system's guarantees. Runtime recovery still needs device tests.
+
+## v0.7.0 – dashboard and media fix
+Native cyan dashboard with vector launcher icon, real source thumbnail/metadata, FPS/bitrate/progress rings, resolution/FPS chips and 15–1000 Mbps slider. Requests Android video-only media access on first start; the SAF document picker remains available if permission is declined. Separates engine readiness from source selection and render status. Core startup tests actually encode a small MP4 and probe it; optional filters are independently checked, and unavailable features report their name. If motion interpolation is unavailable the user can explicitly switch to frame duplication. No AI/GPU acceleration or artificial health percentages are advertised. CI includes an x86_64 Android emulator encoding smoke test before release; physical device tests remain necessary.

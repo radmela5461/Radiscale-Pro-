@@ -1,0 +1,8 @@
+<resources>
+ <style name="RadiscaleDark" parent="android:style/Theme.Material.NoActionBar">
+  <item name="android:fontFamily">sans</item><item name="android:colorAccent">#00D9EE</item><item name="android:windowBackground">#071018</item><item name="android:statusBarColor">#050B10</item><item name="android:navigationBarColor">#050B10</item><item name="android:windowLightStatusBar">false</item>
+ </style>
+ <style name="RadiscaleLight" parent="android:style/Theme.Material.Light.NoActionBar">
+  <item name="android:fontFamily">sans</item><item name="android:colorAccent">#007E95</item><item name="android:windowBackground">#F0F7FA</item><item name="android:statusBarColor">#F0F7FA</item><item name="android:navigationBarColor">#F0F7FA</item><item name="android:windowLightStatusBar">true</item>
+ </style>
+</resources>
