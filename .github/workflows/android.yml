@@ -122,8 +122,9 @@ jobs:
           - Aspect ratio preservation, audio filters, ten-language basic UI, DCIM/radiscale output.
           - Neon dashboard, original launcher vector icon, video-only media permission and persistent file picker selection.
           - Separate source/engine diagnostics and real encoding startup test; optional filter capability checks.
+          - v0.7.1: fixed resolution, FPS, codec, color profile and audio bitrate selection. Visible buttons update state and preferences directly.
 
-          CI verified APK signature, native architectures and profile tests. Android x86_64 emulator native encode and minterpolate smoke test passed. Physical device rendering is not yet validated.
+          CI verified APK signature, native architectures and profile tests. Android x86_64 emulator native encode, minterpolate and dashboard selection tests passed. Physical device rendering is not yet validated.
           HDR10 is experimental; HDR10+, HLG, hardware encoding and 32-bit ABIs remain incomplete.
           This is a debug-signed prerelease, not a production-signed release. If Android rejects an update due to different signing certificates, back up app data before removing the previous test build.
           The APK is for private testing. Review FFmpegKit GPL source and redistribution obligations before public distribution.

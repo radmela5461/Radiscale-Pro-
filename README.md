@@ -1,6 +1,6 @@
 # Radiscale-Pro-
 
-Android video processing prototype v0.7.0 for multiple manufacturers and Android 8.0+ (API 26), arm64-v8a and x86_64; no phone-model restriction. Not a validated release.
+Android video processing prototype v0.7.1 for multiple manufacturers and Android 8.0+ (API 26), arm64-v8a and x86_64; no phone-model restriction. Not a validated release.
 
 ## APK
 Download the versioned debug-signed APK directly from [GitHub Releases](https://github.com/radmela5461/Radiscale-Pro-/releases) once publishing succeeds. GitHub Actions also retains a ZIP artifact. Main-branch CI publishes a prerelease for each new three-part Android versionName after successful tests, signature and ABI checks; existing releases are preserved. This is not a release signing key. The build requires internet to resolve Gradle and the FFmpegKit AAR. No network permission or Termux is needed by the intended app; the engine is bundled at build time and checked on every launch.
@@ -21,3 +21,6 @@ Every launch checks FFmpeg and FFprobe, including rooted devices, without invoki
 
 ## v0.7.0 – dashboard and media fix
 Native cyan dashboard with vector launcher icon, real source thumbnail/metadata, FPS/bitrate/progress rings, resolution/FPS chips and 15–1000 Mbps slider. Requests Android video-only media access on first start; the SAF document picker remains available if permission is declined. Separates engine readiness from source selection and render status. Core startup tests actually encode a small MP4 and probe it; optional filters are independently checked, and unavailable features report their name. If motion interpolation is unavailable the user can explicitly switch to frame duplication. No AI/GPU acceleration or artificial health percentages are advertised. CI includes an x86_64 Android emulator encoding smoke test before release; physical device tests remain necessary.
+
+## v0.7.1 – selection fix
+Replaced hidden Spinner-backed choices with synchronous visible ChoiceBar controls. Resolution, FPS, codec, color and audio bitrate update selected appearance and save immediately. FPS gauge and render Intent read the same state. Existing jobs retain their submitted settings; changes apply to the next job. Instrumentation tests click all five groups and check state, visual selection, persisted values, FPS gauge and submitted parameters.

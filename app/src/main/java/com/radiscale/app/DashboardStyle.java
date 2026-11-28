@@ -14,7 +14,7 @@ public final class DashboardStyle {
  GradientDrawable bg(int fill,int stroke,int radius){GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));if(stroke!=0)d.setStroke(dp(1),stroke);return d;}
  void card(LinearLayout l){l.setBackground(bg(card,edge,18));l.setPadding(dp(14),dp(12),dp(14),dp(12));}
  void button(Button b,boolean primary){b.setAllCaps(false);b.setTextColor(primary?(light?0xffffffff:0xff00181c):fg);b.setTextSize(14);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setPadding(dp(8),dp(9),dp(8),dp(9));b.setBackground(bg(primary?accent:card,primary?accent:edge,12));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(6);lp.bottomMargin=dp(6);b.setLayoutParams(lp);}
- void chip(Button b,boolean selected){b.setTextColor(selected?(light?0xffffffff:0xff00181c):fg);b.setAllCaps(false);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(42));b.setMinimumHeight(dp(42));b.setPadding(dp(2),dp(6),dp(2),dp(6));b.setBackground(bg(selected?accent:card,selected?accent:edge,10));}
+ void chip(Button b,boolean selected){b.setBackgroundTintList(null);b.setTextColor(selected?(light?0xffffffff:0xff00181c):fg);b.setAllCaps(false);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(42));b.setMinimumHeight(dp(42));b.setPadding(dp(2),dp(6),dp(2),dp(6));b.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x4400CDE8),bg(selected?accent:card,selected?accent:edge,10),null));}
  void tint(CompoundButton b){b.setTextColor(fg);b.setButtonTintList(ColorStateList.valueOf(accent));}
  static final class Ring extends View{
   final Paint p=new Paint(3);final DashboardStyle style;String value="—",label="";float fraction=0;
