@@ -1,9 +1,9 @@
 # Radiscale-Pro-
 
-Android video processing prototype v0.5 for multiple manufacturers and Android 8.0+ (API 26), arm64-v8a and x86_64; no phone-model restriction. Not a validated release.
+Android video processing prototype v0.5.0 for multiple manufacturers and Android 8.0+ (API 26), arm64-v8a and x86_64; no phone-model restriction. Not a validated release.
 
 ## APK
-GitHub Actions > Build Radiscale APK > successful run > Artifacts > Radiscale-Pro-APK. Extract the debug-signed APK. This is not a release signing key. The build requires internet to resolve Gradle and the FFmpegKit AAR. No network permission or Termux is needed by the intended app; the engine is bundled at build time and checked on first launch.
+Download the versioned debug-signed APK directly from [GitHub Releases](https://github.com/radmela5461/Radiscale-Pro-/releases) once publishing succeeds. GitHub Actions also retains a ZIP artifact. Main-branch CI publishes a prerelease for each new three-part Android versionName after successful tests, signature and ABI checks; existing releases are preserved. This is not a release signing key. The build requires internet to resolve Gradle and the FFmpegKit AAR. No network permission or Termux is needed by the intended app; the engine is bundled at build time and checked on first launch.
 
 ## Features in source
 720p–8K; 60/90/120 fps; target 15–1000 Mbps; aspect-ratio-aware Lanczos resizing; motion interpolation; H.264/H.265; OLED/AMOLED color profiles and themes; 10-language basic UI; audio denoise/normalization/limiting; multiple video selection; foreground service; DCIM/radiscale output.
