@@ -25,12 +25,28 @@ jobs:
           if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ] || [ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]; then
             "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
           fi
+      - name: Test chipset classification and thread budgets
+        run: |
+          mkdir -p /tmp/radiscale-test
+          javac -d /tmp/radiscale-test app/src/main/java/com/radiscale/app/PerformanceProfile.java tests/ProfileTest.java
+          java -cp /tmp/radiscale-test ProfileTest
       - run: gradle --no-daemon assembleDebug
+      - name: Verify native engine architectures
+        run: |
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('app/build/outputs/apk/debug/app-debug.apk') as z:
+              for abi in ('arm64-v8a','x86_64'):
+                  libs=[n for n in z.namelist() if n.startswith('lib/'+abi+'/') and n.endswith('.so')]
+                  assert any('ffmpegkit' in n for n in libs), 'Missing FFmpegKit: '+abi
+                  assert any('avcodec' in n for n in libs), 'Missing FFmpeg codec: '+abi
+                  print(abi, len(libs), 'native libraries')
+          PY
       - run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
-          cp app/build/outputs/apk/debug/app-debug.apk Radiscale_Pro_debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Radiscale_Pro_v0.5_debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Radiscale-Pro-APK
-          path: Radiscale_Pro_debug.apk
+          path: Radiscale_Pro_v0.5_debug.apk
           if-no-files-found: error
