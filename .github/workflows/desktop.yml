@@ -1,0 +1,66 @@
+name: Build Radiscale Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [desktop]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Download verified FFmpeg
+        shell: pwsh
+        run: |
+          $zip=Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
+          Invoke-WebRequest 'https://github.com/GyanD/codexffmpeg/releases/download/7.1.1/ffmpeg-7.1.1-full_build.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne 'D760E1B3574402ED18B4865851F87D87E73965A982E6453212DF8621FED1C508') { throw 'Checksum mismatch' }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP -Force
+          New-Item -ItemType Directory desktop/bin -Force | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/ffmpeg-7.1.1-full_build/bin/ffmpeg.exe" desktop/bin/
+          Copy-Item "$env:RUNNER_TEMP/ffmpeg-7.1.1-full_build/bin/ffprobe.exe" desktop/bin/
+      - name: Real video conversion tests
+        run: python -m unittest discover -s desktop -p "test_*.py" -v
+      - run: python -m pip install pyinstaller==6.11.1
+      - name: Build portable EXE
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Radiscale_Pro_Desktop_v0.1.0_win64 --add-binary "desktop/bin/ffmpeg.exe:." --add-binary "desktop/bin/ffprobe.exe:." desktop/main.py
+      - name: Test packaged EXE
+        shell: pwsh
+        run: |
+          $p=Start-Process -FilePath "$PWD/dist/Radiscale_Pro_Desktop_v0.1.0_win64.exe" -ArgumentList '--self-test' -PassThru -Wait
+          if($p.ExitCode -ne 0){throw "EXE self-test failed"}
+          $f=Get-Item dist/Radiscale_Pro_Desktop_v0.1.0_win64.exe
+          $hash=(Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($f.Name)" | Set-Content -Encoding ascii "$($f.FullName).sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Radiscale-Windows
+          path: dist/Radiscale_Pro_Desktop_v0.1.0_win64.exe*
+          if-no-files-found: error
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/desktop'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Radiscale-Windows
+          path: dist
+      - name: Publish desktop prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view desktop-v0.1.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Already published'
+          else
+            gh release create desktop-v0.1.0 dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Radiscale Pro Desktop v0.1.0 (Windows x64)' --prerelease --latest=false --notes 'Private testing preview. Unsigned portable EXE, bundled FFmpeg/FFprobe, software H.264/H.265, motion interpolation, 720p–8K, 60/90/120 FPS. HDR and GPU encoding not implemented. Check GPL source and distribution obligations before public sharing.'
+          fi
