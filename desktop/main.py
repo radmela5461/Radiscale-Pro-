@@ -54,7 +54,7 @@ class App(tk.Tk):
         self.list=tk.Listbox(f,bg=BG,fg=TEXT,height=4);self.list.pack(fill="both",expand=True);self.list.bind("<<ListboxSelect>>",lambda e:self.preview(self.files[self.list.curselection()[0]]) if self.list.curselection() else None)
         tk.Button(f,text=self.t("Video seç +"),command=self.pick,bg=CYAN,fg=BG,pady=6,relief="flat").pack(fill="x")
         m=self.card(b,"İŞLEM PANELİ");m.grid(row=0,column=1,sticky="nsew",padx=5,pady=5)
-        self.preview_label=tk.Label(m,text=self.t("Önizleme"),bg=BG,fg=TEXT);self.preview_label.pack(fill="x")
+        self.preview_label=tk.Label(m,text=self.t("Önizleme"),bg=BG,fg=TEXT);self.preview_label.pack(fill="x");self.gpu_info=tk.Label(m,text=getattr(self,"gpu_summary","GPU …"),bg=CARD,fg=CYAN,wraplength=360,justify="left");self.gpu_info.pack(fill="x")
         tk.Label(m,textvariable=self.status,bg=CARD,fg=CYAN,wraplength=360,justify="left").pack(fill="x",pady=10);ttk.Progressbar(m,variable=self.progress,maximum=100).pack(fill="x")
         c=self.card(b,"ÇIKTI AYARLARI");c.grid(row=1,column=0,sticky="nsew",padx=5,pady=5)
         for label,var,values in [("Çözünürlük",self.res,tuple(engine.SIZES)),("FPS",self.fps,("60","90","120")),("Codec",self.codec,("H.264","H.265")),("Renk profili",self.color,("Orijinal","OLED","AMOLED")),("Performans",self.mode,tuple(engine.PRESETS)),("Ses bitrate",self.audio_rate,("192k","256k","320k","copy")),("GPU motoru",self.backend,(gpu.GPU_AUTO,*gpu.BACKENDS,gpu.CPU)),("Dinamik aralık",self.hdr,("SDR","HDR10","HLG","Original stream"))]:
@@ -70,7 +70,10 @@ class App(tk.Tk):
         self.startbtn=tk.Button(footer,text=self.t("▶ UPSCALE BAŞLAT"),bg=CYAN,fg=BG,relief="flat",font=("Segoe UI",13,"bold"),pady=9,command=self.start,state="disabled");self.startbtn.pack(side="left",fill="x",expand=True)
         tk.Button(footer,text=self.t("İptal"),command=self.cancel,bg=CARD,fg=TEXT,padx=20,pady=9).pack(side="right",padx=10)
     def check(self):
-        try:engine.verify();self.q.put(("ready",self.t("FFmpeg ve FFprobe hazır")))
+        try:
+            engine.verify();self.q.put(("ready",self.t("FFmpeg ve FFprobe hazır")))
+            usable=gpu.candidates("H.264",gpu.GPU_AUTO)
+            self.q.put(("gpu_info",", ".join(usable) if usable else self.t("GPU bulunamadı; CPU seçilebilir.")))
         except Exception as e:self.q.put(("status",str(e)))
     def pick(self):
         if self.busy:return
@@ -172,7 +175,9 @@ class App(tk.Tk):
         try:
             while True:
                 k,v=self.q.get_nowait()
-                if k=="preview":
+                if k=="gpu_info":
+                    self.gpu_summary=v;self.gpu_info.configure(text=v)
+                elif k=="preview":
                     token,data=v
                     if token==self.preview_id:
                         try:self.preview_image=tk.PhotoImage(data=data);self.preview_label.configure(image=self.preview_image,text="")

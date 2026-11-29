@@ -1,7 +1,9 @@
-# Radiscale Pro Desktop v0.2.1 — GPU-first preview
+# Radiscale Pro Desktop v0.2.2 — GPU-first preview
 
 Default Auto GPU mode probes real H.264/H.265 encode sessions for NVIDIA NVENC, AMD AMF, Intel Quick Sync and Windows Media Foundation. No silent CPU encoder fallback; CPU mode is selectable. Vulkan scaling and D3D11VA decoding are attempted where supported; if unavailable, GPU encoding can still use CPU decoding/filters. Motion interpolation remains CPU-based and defaults off for new settings (frame duplication or dropping instead). Optional sharpness/color/audio filters can also use CPU. No all-GPU or all-device compatibility guarantee. Driver support and actual encode tests determine eligibility.
 
 Added 12 basic UI languages (Turkish, English, Japanese, Simplified Chinese, Korean, Russian, German, Arabic, French, Italian, Spanish, Portuguese), first-frame preview, persistent settings and GPU status. Technical diagnostics may remain English/Turkish; Arabic is not a fully mirrored interface.
 
 Experimental CPU HEVC 10-bit SDR-to-PQ/HLG modes require supported zscale and SDR source. Original stream MKV mode copies video/audio without upscaling or FPS changes; dynamic HDR10+ metadata preservation is not validated and HDR10+ metadata generation/re-encoding is not implemented. No neural upscaling model. Hardware tests require real devices. CI tests commands and software rendering, not physical GPU acceleration. A new verified immutable-safe combined release replaces the preceding one only after tests pass. Private testing, unsigned EXE; GPL distribution obligations remain.
+
+Additional CI checks: real source/output decoded-frame equality for stream copy; saved settings roundtrip; optional 10-bit HDR/HLG output metadata; real GPU render if a hardware encoder is available; actual Vulkan probe if supported. Optional unavailable paths are reported as skipped rather than validated. Startup displays H.264 encoder probe results; H.265 remains independently tested when selected. No HDR10+ generation, neural AI model or GPU interpolation implemented.
