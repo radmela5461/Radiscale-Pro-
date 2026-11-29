@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [desktop]
-    paths: ['desktop/**', '!desktop/README.md']
+    paths: ['desktop/**', '.github/workflows/desktop.yml', '!desktop/README.md']
 permissions:
   contents: read
 jobs:
@@ -33,7 +33,10 @@ jobs:
         shell: pwsh
         run: |
           $version = (python -c "import sys; sys.path.insert(0,'desktop'); import engine; print(engine.VERSION)").Trim()
-          if ($version -notmatch '^\d+\.\d+\.\d+ --noconfirm --clean --onefile --windowed --name "$env:EXE_NAME" --add-binary "desktop/bin/ffmpeg.exe:." --add-binary "desktop/bin/ffprobe.exe:." desktop/main.py
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid desktop version' }
+          "EXE_NAME=Radiscale_Pro_Desktop_v${version}_win64" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Build portable EXE
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name "$env:EXE_NAME" --add-binary "desktop/bin/ffmpeg.exe:." --add-binary "desktop/bin/ffprobe.exe:." desktop/main.py
       - name: Test packaged EXE
         shell: pwsh
         run: |
@@ -46,49 +49,6 @@ jobs:
         with:
           name: Radiscale-Windows
           path: dist/*.exe*
-          if-no-files-found: error
-  publish:
-    name: Update Windows in rolling Release
-    needs: windows
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/desktop'
-    permissions:
-      contents: write
-      actions: read
-    concurrency:
-      group: radiscale-current-release
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: Radiscale-Windows
-          path: dist
-      - name: Publish verified EXE
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          files=(dist/*.exe)
-          test "${#files[@]}" -eq 1
-          python3 release/publish.py windows "${files[0]}"
-) { throw 'Invalid desktop version' }
-          "EXE_NAME=Radiscale_Pro_Desktop_v${version}_win64" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Build portable EXE
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Radiscale_Pro_Desktop_v0.1.0_win64 --add-binary "desktop/bin/ffmpeg.exe:." --add-binary "desktop/bin/ffprobe.exe:." desktop/main.py
-      - name: Test packaged EXE
-        shell: pwsh
-        run: |
-          $p=Start-Process -FilePath "$PWD/dist/Radiscale_Pro_Desktop_v0.1.0_win64.exe" -ArgumentList '--self-test' -PassThru -Wait
-          if($p.ExitCode -ne 0){throw "EXE self-test failed"}
-          $f=Get-Item dist/Radiscale_Pro_Desktop_v0.1.0_win64.exe
-          $hash=(Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
-          "$hash  $($f.Name)" | Set-Content -Encoding ascii "$($f.FullName).sha256"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Radiscale-Windows
-          path: dist/Radiscale_Pro_Desktop_v0.1.0_win64.exe*
           if-no-files-found: error
   publish:
     name: Update Windows in rolling Release
