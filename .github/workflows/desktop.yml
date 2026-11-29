@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [desktop]
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', '!desktop/README.md']
 permissions:
   contents: read
 jobs:
@@ -45,22 +45,28 @@ jobs:
           path: dist/Radiscale_Pro_Desktop_v0.1.0_win64.exe*
           if-no-files-found: error
   publish:
+    name: Update Windows in rolling Release
     needs: windows
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/desktop'
     permissions:
       contents: write
+      actions: read
+    concurrency:
+      group: radiscale-current-release
+      cancel-in-progress: false
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: Radiscale-Windows
           path: dist
-      - name: Publish desktop prerelease
+      - name: Publish verified EXE
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view desktop-v0.1.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo 'Already published'
-          else
-            gh release create desktop-v0.1.0 dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Radiscale Pro Desktop v0.1.0 (Windows x64)' --prerelease --latest=false --notes 'Private testing preview. Unsigned portable EXE, bundled FFmpeg/FFprobe, software H.264/H.265, motion interpolation, 720p–8K, 60/90/120 FPS. HDR and GPU encoding not implemented. Check GPL source and distribution obligations before public sharing.'
-          fi
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/*.exe)
+          test "${#files[@]}" -eq 1
+          python3 release/publish.py windows "${files[0]}"
