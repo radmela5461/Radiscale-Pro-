@@ -26,6 +26,10 @@ jobs:
           New-Item -ItemType Directory desktop/bin -Force | Out-Null
           Copy-Item "$env:RUNNER_TEMP/ffmpeg-7.1.1-full_build/bin/ffmpeg.exe" desktop/bin/
           Copy-Item "$env:RUNNER_TEMP/ffmpeg-7.1.1-full_build/bin/ffprobe.exe" desktop/bin/
+      - name: Generate shared Android branding assets
+        run: |
+          python -m pip install pillow==11.3.0
+          python desktop/build_logo.py
       - name: Real video conversion tests
         run: python -m unittest discover -s desktop -p "test_*.py" -v
       - run: python -m pip install pyinstaller==6.11.1
@@ -36,7 +40,7 @@ jobs:
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid desktop version' }
           "EXE_NAME=Radiscale_Pro_Desktop_v${version}_win64" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Build portable EXE
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name "$env:EXE_NAME" --add-binary "desktop/bin/ffmpeg.exe:." --add-binary "desktop/bin/ffprobe.exe:." desktop/main.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name "$env:EXE_NAME" --icon desktop/assets/radiscale.ico --add-data "desktop/assets/radiscale_logo.png:assets" --add-data "desktop/assets/radiscale.ico:assets" --add-binary "desktop/bin/ffmpeg.exe:." --add-binary "desktop/bin/ffprobe.exe:." desktop/main.py
       - name: Test packaged EXE
         shell: pwsh
         run: |

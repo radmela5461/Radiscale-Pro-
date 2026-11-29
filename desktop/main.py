@@ -2,7 +2,7 @@ import os,queue,subprocess,sys,tempfile,threading,tkinter as tk
 from tkinter import ttk,filedialog,messagebox
 from pathlib import Path
 from datetime import datetime
-import engine, gpu, i18n, settings
+import engine, gpu, i18n, settings, dashboard
 import base64
 
 BG="#060d13"; CARD="#101e28"; TEXT="#e9f7fc"; CYAN="#24deec"; EDGE="#284857"
@@ -10,13 +10,13 @@ BG="#060d13"; CARD="#101e28"; TEXT="#e9f7fc"; CYAN="#24deec"; EDGE="#284857"
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Radiscale Pro Desktop v"+engine.VERSION);self.geometry("1080x840");self.minsize(850,720);self.configure(bg=BG)
+        self.title("Radiscale Pro Desktop v"+engine.VERSION);self.geometry("1080x840");self.minsize(740,540);self.configure(bg=BG)
         self.files=[];self.q=queue.Queue();self.stop=threading.Event();self.proc=None;self.busy=False;self.ready=False;self.closing=False
         self.output=tk.StringVar(value=str(Path.home()/"Videos"/"radiscale"));self.res=tk.StringVar(value="1080P");self.fps=tk.StringVar(value="60");self.rate=tk.StringVar(value="15");self.codec=tk.StringVar(value="H.264");self.color=tk.StringVar(value="Orijinal");self.mode=tk.StringVar(value="Otomatik");self.audio_rate=tk.StringVar(value="320k")
         self.motion=tk.BooleanVar(value=False);self.sharp=tk.BooleanVar(value=False);self.audio=tk.BooleanVar(value=False)
         self.backend=tk.StringVar(value=gpu.GPU_AUTO);self.hdr=tk.StringVar(value="SDR");self.gpu_scale=tk.BooleanVar(value=True);self.lang="tr";self.preview_id=0;self.preview_image=None
         self.saved_vars={k:getattr(self,k) for k in ("output","res","fps","rate","codec","color","mode","audio_rate","motion","sharp","audio","backend","hdr","gpu_scale")}
-        saved=settings.load();self.lang=saved.get("lang","tr") if saved.get("lang","tr") in i18n.LANGS else "tr"
+        saved=settings.load();self.theme=saved.get("theme","amoled");self.lang=saved.get("lang","tr") if saved.get("lang","tr") in i18n.LANGS else "tr"
         for k,v in self.saved_vars.items():
             if k in saved:
                 try:v.set(saved[k])
@@ -26,9 +26,13 @@ class App(tk.Tk):
         self.build();self.protocol("WM_DELETE_WINDOW",self.close);self.after(100,self.poll)
         threading.Thread(target=self.check,daemon=True).start()
     def t(self,key):return i18n.tr(self.lang,key)
-    def save_settings(self):settings.save({"lang":self.lang,**{k:v.get() for k,v in self.saved_vars.items()}})
+    def save_settings(self):settings.save({"theme":self.theme,"lang":self.lang,**{k:v.get() for k,v in self.saved_vars.items()}})
     def change_lang(self,event=None):
         self.lang=next(k for k,v in i18n.LANGS.items() if v==self.langbox.get());self.save_settings()
+        self.rebuild()
+    def change_theme(self,event=None):
+        self.theme=self.themebox.get();self.save_settings();self.rebuild()
+    def rebuild(self):
         for w in self.winfo_children():w.destroy()
         self.build()
         if not self.busy:self.status.set(self.t("FFmpeg ve FFprobe hazır" if self.ready else "Motor kontrol ediliyor…"))
@@ -43,32 +47,88 @@ class App(tk.Tk):
     def label(self,p,text):
         return tk.Label(p,text=self.t(text),bg=CARD,fg=TEXT,font=("Segoe UI",10),anchor="w")
     def card(self,p,title):
-        f=tk.Frame(p,bg=CARD,highlightbackground=EDGE,highlightthickness=1,padx=14,pady=10)
-        tk.Label(f,text=self.t(title),bg=CARD,fg=CYAN,font=("Segoe UI",11,"bold")).pack(anchor="w",pady=(0,7));return f
+        outer=dashboard.Card(p,self.colors);f=outer.inner
+        tk.Label(f,text=self.t(title),bg=CARD,fg=CYAN,font=("Segoe UI",11,"bold")).pack(anchor="w",pady=(0,7));return outer,f
     def build(self):
-        s=ttk.Style(self);s.theme_use("clam");s.configure("TCombobox",fieldbackground="#142935",foreground=TEXT,background="#142935",arrowcolor=CYAN);s.map("TCombobox",fieldbackground=[("readonly","#142935")],foreground=[("readonly",TEXT)]);s.configure("TProgressbar",background=CYAN,troughcolor="#203744")
-        tk.Label(self,text="◈  Radiscale Pro   |   DESKTOP",bg=BG,fg=CYAN,font=("Segoe UI",25,"bold"),pady=14).pack(anchor="w",padx=20)
-        langrow=tk.Frame(self,bg=BG);langrow.pack(fill="x",padx=22);tk.Label(langrow,text=self.t("Dil"),bg=BG,fg=TEXT).pack(side="left");self.langbox=ttk.Combobox(langrow,values=list(i18n.LANGS.values()),state="readonly",width=17);self.langbox.set(i18n.LANGS[self.lang]);self.langbox.pack(side="left",padx=8);self.langbox.bind("<<ComboboxSelected>>",self.change_lang)
-        b=tk.Frame(self,bg=BG,padx=18);b.pack(fill="both",expand=True);b.columnconfigure(0,weight=1);b.columnconfigure(1,weight=1);b.rowconfigure(1,weight=1)
-        f=self.card(b,"KAYNAK VİDEOLAR");f.grid(row=0,column=0,sticky="nsew",padx=5,pady=5)
-        self.list=tk.Listbox(f,bg=BG,fg=TEXT,height=4);self.list.pack(fill="both",expand=True);self.list.bind("<<ListboxSelect>>",lambda e:self.preview(self.files[self.list.curselection()[0]]) if self.list.curselection() else None)
-        tk.Button(f,text=self.t("Video seç +"),command=self.pick,bg=CYAN,fg=BG,pady=6,relief="flat").pack(fill="x")
-        m=self.card(b,"İŞLEM PANELİ");m.grid(row=0,column=1,sticky="nsew",padx=5,pady=5)
-        self.preview_label=tk.Label(m,text=self.t("Önizleme"),bg=BG,fg=TEXT);self.preview_label.pack(fill="x");self.gpu_info=tk.Label(m,text=getattr(self,"gpu_summary","GPU …"),bg=CARD,fg=CYAN,wraplength=360,justify="left");self.gpu_info.pack(fill="x")
-        tk.Label(m,textvariable=self.status,bg=CARD,fg=CYAN,wraplength=360,justify="left").pack(fill="x",pady=10);ttk.Progressbar(m,variable=self.progress,maximum=100).pack(fill="x")
-        c=self.card(b,"ÇIKTI AYARLARI");c.grid(row=1,column=0,sticky="nsew",padx=5,pady=5)
-        for label,var,values in [("Çözünürlük",self.res,tuple(engine.SIZES)),("FPS",self.fps,("60","90","120")),("Codec",self.codec,("H.264","H.265")),("Renk profili",self.color,("Orijinal","OLED","AMOLED")),("Performans",self.mode,tuple(engine.PRESETS)),("Ses bitrate",self.audio_rate,("192k","256k","320k","copy")),("GPU motoru",self.backend,(gpu.GPU_AUTO,*gpu.BACKENDS,gpu.CPU)),("Dinamik aralık",self.hdr,("SDR","HDR10","HLG","Original stream"))]:
-            r=tk.Frame(c,bg=CARD);r.pack(fill="x",pady=5);self.label(r,label).pack(side="left");self.combo(r,var,values)
-        a=self.card(b,"GÖRÜNTÜ & SES");a.grid(row=1,column=1,sticky="nsew",padx=5,pady=5)
-        self.label(a,"Video bitrate (15–1000 Mbps)").pack(anchor="w");tk.Entry(a,textvariable=self.rate,bg="#142935",fg=TEXT,insertbackground=TEXT).pack(fill="x")
-        sl=ttk.Scale(a,from_=15,to=1000,command=lambda v:self.rate.set(str(round(float(v)))));sl.set(int(self.rate.get()) if self.rate.get().isdigit() else 15);sl.pack(fill="x")
+        global BG,CARD,EDGE,CYAN,TEXT,MUTED,ACTIVE
+        self.colors=dashboard.palette(self.theme)
+        BG,CARD,EDGE,CYAN,TEXT,MUTED,ACTIVE=self.colors
+        self.configure(bg=BG)
+        s=ttk.Style(self);s.theme_use("clam")
+        s.configure("TCombobox",fieldbackground=CARD,foreground=TEXT,background=EDGE,arrowcolor=CYAN)
+        s.map("TCombobox",fieldbackground=[("readonly",CARD)],foreground=[("readonly",TEXT)])
+        s.configure("TProgressbar",background=CYAN,troughcolor=EDGE)
+        s.configure("Horizontal.TScale",background=CYAN,troughcolor=EDGE)
+        header=tk.Frame(self,bg=BG,padx=18,pady=12);header.pack(fill="x")
+        try:
+            self.logo_full=tk.PhotoImage(file=str(dashboard.asset("radiscale_logo.png")))
+            self.logo=self.logo_full.subsample(2,2)
+            self.iconphoto(True,self.logo_full)
+            if os.name=="nt":self.iconbitmap(str(dashboard.asset("radiscale.ico")))
+            tk.Label(header,image=self.logo,bg=BG).pack(side="left",padx=(0,10))
+        except tk.TclError:pass
+        title=tk.Frame(header,bg=BG);title.pack(side="left")
+        tk.Label(title,text="Radiscale Pro",bg=BG,fg=TEXT,font=("Segoe UI",25,"bold")).pack(anchor="w")
+        tk.Label(title,text="UNIVERSAL EDITION · DESKTOP · v"+engine.VERSION,bg=BG,fg=CYAN,font=("Segoe UI",9)).pack(anchor="w")
+        tools=tk.Frame(header,bg=BG);tools.pack(side="right")
+        tk.Label(tools,text=self.t("Dil"),bg=BG,fg=MUTED).grid(row=0,column=0,padx=4)
+        self.langbox=ttk.Combobox(tools,values=list(i18n.LANGS.values()),state="readonly",width=14);self.langbox.set(i18n.LANGS[self.lang]);self.langbox.grid(row=0,column=1,pady=2);self.langbox.bind("<<ComboboxSelected>>",self.change_lang)
+        tk.Label(tools,text=self.t("Tema"),bg=BG,fg=MUTED).grid(row=1,column=0,padx=4)
+        self.themebox=ttk.Combobox(tools,values=("amoled","oled","light","system"),state="readonly",width=14);self.themebox.set(self.theme);self.themebox.grid(row=1,column=1,pady=2);self.themebox.bind("<<ComboboxSelected>>",self.change_theme)
+        footer=tk.Frame(self,bg=BG,padx=20,pady=10);footer.pack(side="bottom",fill="x")
+        self.startbtn=tk.Button(footer,text=self.t("▶ UPSCALE BAŞLAT"),bg=CYAN,fg=ACTIVE,relief="flat",font=("Segoe UI",13,"bold"),pady=10,command=self.start,state="disabled");self.startbtn.pack(side="left",fill="x",expand=True)
+        tk.Button(footer,text=self.t("İptal"),command=self.cancel,bg=CARD,fg=TEXT,relief="flat",padx=20,pady=10).pack(side="right",padx=10)
+        viewport=tk.Frame(self,bg=BG);viewport.pack(fill="both",expand=True)
+        canvas=tk.Canvas(viewport,bg=BG,highlightthickness=0);scroll=ttk.Scrollbar(viewport,orient="vertical",command=canvas.yview)
+        canvas.configure(yscrollcommand=scroll.set);scroll.pack(side="right",fill="y");canvas.pack(side="left",fill="both",expand=True)
+        b=tk.Frame(canvas,bg=BG,padx=14);window=canvas.create_window(0,0,window=b,anchor="nw")
+        b.bind("<Configure>",lambda e:canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>",lambda e:canvas.itemconfigure(window,width=e.width))
+        canvas.bind("<MouseWheel>",lambda e:canvas.yview_scroll(-int(e.delta/120),"units"))
+        b.columnconfigure(0,weight=1,uniform="column");b.columnconfigure(1,weight=1,uniform="column")
+        def section(title,row,col):
+            outer,inner=self.card(b,title);outer.grid(row=row,column=col,sticky="nsew",padx=5,pady=5);return inner
+        f=section("KAYNAK VİDEOLAR",0,0)
+        self.preview_label=tk.Label(f,text=self.t("Önizleme"),bg=BG,fg=MUTED,height=2);self.preview_label.pack(fill="x")
+        self.list=tk.Listbox(f,bg=BG,fg=TEXT,height=3,selectbackground=CYAN,selectforeground=ACTIVE,relief="flat");self.list.pack(fill="x",pady=5)
+        self.list.bind("<<ListboxSelect>>",lambda e:self.preview(self.files[self.list.curselection()[0]]) if self.list.curselection() else None)
+        tk.Button(f,text=self.t("Video seç +"),command=self.pick,bg=CYAN,fg=ACTIVE,pady=9,relief="flat").pack(fill="x")
+        m=section("İŞLEM PANELİ",0,1)
+        self.gpu_info=tk.Label(m,text=getattr(self,"gpu_summary","GPU …"),bg=CARD,fg=CYAN,wraplength=310,justify="left");self.gpu_info.pack(fill="x")
+        rings=tk.Frame(m,bg=CARD);rings.pack(fill="x",pady=5)
+        self.rings=[dashboard.Ring(rings,self.colors,label) for label in ("FPS","Mbps","%")]
+        for ring in self.rings:ring.pack(side="left",fill="x",expand=True)
+        tk.Label(m,textvariable=self.status,bg=CARD,fg=TEXT,wraplength=310,justify="left").pack(fill="x",pady=6)
+        ttk.Progressbar(m,variable=self.progress,maximum=100).pack(fill="x")
+        c=section("ÇIKTI AYARLARI",1,0)
+        self.choicebars={}
+        for label,var,values in [("Çözünürlük",self.res,tuple(engine.SIZES)),("FPS",self.fps,("60","90","120")),("Codec",self.codec,("H.264","H.265")),("Renk profili",self.color,("Orijinal","OLED","AMOLED")),("Ses bitrate",self.audio_rate,("192k","256k","320k","copy"))]:
+            self.label(c,label).pack(anchor="w",pady=(5,1))
+            bar=dashboard.ChoiceBar(c,self.colors,var,values,self.t);bar.pack(fill="x");self.choicebars[label]=bar
+        self.label(c,"Dinamik aralık").pack(anchor="w",pady=(8,2));r=tk.Frame(c,bg=CARD);r.pack(fill="x");self.combo(r,self.hdr,("SDR","HDR10","HLG","Original stream"))
+        a=section("GÖRÜNTÜ & SES",1,1)
+        self.label(a,"Video bitrate (15–1000 Mbps)").pack(anchor="w")
+        tk.Entry(a,textvariable=self.rate,bg=BG,fg=TEXT,insertbackground=TEXT,relief="flat",font=("Segoe UI",13)).pack(fill="x",pady=5)
+        sl=ttk.Scale(a,from_=15,to=1000,command=lambda v:self.rate.set(str(round(float(v)))))
+        try:sl.set(max(15,min(1000,int(self.rate.get()))))
+        except ValueError:sl.set(15)
+        sl.pack(fill="x")
         for label,var in [("Hareket interpolasyonu (kapalı: kare tekrarı)",self.motion),("Keskinleştirme",self.sharp),("Ses gürültüsü azaltma / normalizasyon",self.audio),("GPU ölçekleme",self.gpu_scale)]:
-            tk.Checkbutton(a,text=self.t(label),variable=var,bg=CARD,fg=TEXT,activebackground=CARD,activeforeground=CYAN,selectcolor=BG,anchor="w").pack(fill="x",pady=4)
-        tk.Label(a,text=self.t("CPU filtreleri kullanılabilir"),bg=CARD,fg=TEXT,wraplength=360,justify="left").pack(anchor="w");self.label(a,"Kayıt konumu").pack(anchor="w")
-        tk.Entry(a,textvariable=self.output,bg=BG,fg=TEXT,insertbackground=TEXT).pack(fill="x");tk.Button(a,text=self.t("Klasör seç"),command=self.folder).pack(fill="x",pady=4)
-        footer=tk.Frame(self,bg=BG,padx=20,pady=12);footer.pack(fill="x")
-        self.startbtn=tk.Button(footer,text=self.t("▶ UPSCALE BAŞLAT"),bg=CYAN,fg=BG,relief="flat",font=("Segoe UI",13,"bold"),pady=9,command=self.start,state="disabled");self.startbtn.pack(side="left",fill="x",expand=True)
-        tk.Button(footer,text=self.t("İptal"),command=self.cancel,bg=CARD,fg=TEXT,padx=20,pady=9).pack(side="right",padx=10)
+            tk.Checkbutton(a,text=self.t(label),variable=var,bg=CARD,fg=TEXT,activebackground=CARD,activeforeground=CYAN,selectcolor=BG,anchor="w",wraplength=310,justify="left").pack(fill="x",pady=5)
+        self.label(a,"GPU motoru").pack(anchor="w");r=tk.Frame(a,bg=CARD);r.pack(fill="x");self.combo(r,self.backend,(gpu.GPU_AUTO,*gpu.BACKENDS,gpu.CPU))
+        self.label(a,"Performans").pack(anchor="w",pady=(8,2));r=tk.Frame(a,bg=CARD);r.pack(fill="x");self.combo(r,self.mode,tuple(engine.PRESETS))
+        tk.Label(a,text=self.t("CPU filtreleri kullanılabilir"),bg=CARD,fg=MUTED,wraplength=310,justify="left").pack(anchor="w",pady=6)
+        out=section("Kayıt konumu",2,0)
+        tk.Entry(out,textvariable=self.output,bg=BG,fg=TEXT,insertbackground=TEXT,relief="flat").pack(fill="x",pady=3)
+        tk.Button(out,text=self.t("Klasör seç"),command=self.folder,bg=CARD,fg=TEXT,relief="flat",pady=8).pack(fill="x")
+        self.refresh_rings()
+    def refresh_rings(self):
+        try:f=int(self.fps.get())
+        except ValueError:f=0
+        try:r=int(self.rate.get())
+        except ValueError:r=0
+        p=self.progress.get()
+        for ring,value,fraction in zip(self.rings,(f,r,str(round(p))+"%"),(f/120,r/1000,p/100)):ring.set(value,fraction)
     def check(self):
         try:
             engine.verify();self.q.put(("ready",self.t("FFmpeg ve FFprobe hazır")))
@@ -180,7 +240,7 @@ class App(tk.Tk):
                 elif k=="preview":
                     token,data=v
                     if token==self.preview_id:
-                        try:self.preview_image=tk.PhotoImage(data=data);self.preview_label.configure(image=self.preview_image,text="")
+                        try:self.preview_image=tk.PhotoImage(data=data);self.preview_label.configure(image=self.preview_image,text="",height=0)
                         except tk.TclError:pass
                 elif k=="progress":self.progress.set(v)
                 elif k=="ready":self.ready=True;self.status.set(v);self.startbtn.configure(state="normal")
@@ -190,6 +250,7 @@ class App(tk.Tk):
                     messagebox.showinfo("Radiscale",v)
                 else:self.status.set(v)
         except queue.Empty:pass
+        self.refresh_rings()
         self.after(100,self.poll)
 
 if __name__=="__main__":

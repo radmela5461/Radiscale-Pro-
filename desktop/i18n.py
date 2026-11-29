@@ -21,3 +21,5 @@ EXTRA_KEY="Akış kopyalama: çözünürlük ve FPS değişmez."
 EXTRA={"en":"Stream copy: resolution and FPS remain unchanged.","ja":"ストリームコピー：解像度と FPS は変更されません。","zh":"流复制：分辨率和帧率不变。","ko":"스트림 복사: 해상도와 FPS는 변경되지 않습니다.","ru":"Копирование потока: разрешение и FPS не изменяются.","de":"Stream-Kopie: Auflösung und FPS bleiben unverändert.","ar":"نسخ التدفق: لا تتغير الدقة أو معدل الإطارات.","fr":"Copie du flux : résolution et FPS inchangés.","it":"Copia flusso: risoluzione e FPS invariati.","es":"Copia del flujo: resolución y FPS sin cambios.","pt":"Cópia de fluxo: resolução e FPS não mudam."}
 for lang,value in EXTRA.items():TABLE[lang][EXTRA_KEY]=value
 TABLE["tr"]={"Original stream":"Orijinal akışı kopyala","Auto GPU":"Otomatik GPU"}
+
+for lang,value in {"en":"Theme","ja":"テーマ","zh":"主题","ko":"테마","ru":"Тема","de":"Design","ar":"السمة","fr":"Thème","it":"Tema","es":"Tema","pt":"Tema"}.items():TABLE[lang]["Tema"]=value
