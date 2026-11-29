@@ -1,7 +1,7 @@
 import json, os, shutil, subprocess, sys
 from pathlib import Path
 
-VERSION="0.2.0"
+VERSION="0.2.1"
 SIZES={"720P":(1280,720),"1080P":(1920,1080),"2K":(2560,1440),"4K":(3840,2160),"8K":(7680,4320)}
 PRESETS={"Otomatik":"veryfast","Ekonomik":"ultrafast","Dengeli":"veryfast","Turbo":"superfast","Kalite":"fast"}
 FLAGS=getattr(subprocess,"CREATE_NO_WINDOW",0)
