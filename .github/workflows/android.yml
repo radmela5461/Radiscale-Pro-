@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths: ['app/**', 'tests/**', '*.gradle', 'gradle.properties', 'gradle/**']
 permissions:
   contents: read
 jobs:
@@ -83,7 +84,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish verified APK to Releases
+    name: Update Android in rolling Release
     needs: apk
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -91,42 +92,16 @@ jobs:
       contents: write
       actions: read
     concurrency:
-      group: radiscale-release-${{ needs.apk.outputs.version }}
+      group: radiscale-current-release
       cancel-in-progress: false
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: Radiscale-Pro-APK
           path: dist
-      - name: Publish versioned prerelease
+      - name: Publish verified APK
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.apk.outputs.version }}
           APK_NAME: ${{ needs.apk.outputs.apk }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          TAG="v$VERSION"
-          APK="dist/$APK_NAME"
-          test -s "$APK"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; preserving published assets."
-            exit 0
-          fi
-          (cd dist && sha256sum "$APK_NAME" > "$APK_NAME.sha256")
-          cat > /tmp/release-notes.md <<'NOTES'
-          ## Radiscale Pro Universal Edition
-          Android test build: ARM64 and x86_64, Android 8.0+ target compatibility.
-          - Automatic chipset and RAM-based software performance profiles.
-          - 720p–8K, 60/90/120 FPS, 15–1000 Mbps target bitrate.
-          - Aspect ratio preservation, audio filters, ten-language basic UI, DCIM/radiscale output.
-          - Neon dashboard, original launcher vector icon, video-only media permission and persistent file picker selection.
-          - Separate source/engine diagnostics and real encoding startup test; optional filter capability checks.
-          - v0.7.1: fixed resolution, FPS, codec, color profile and audio bitrate selection. Visible buttons update state and preferences directly.
-
-          CI verified APK signature, native architectures and profile tests. Android x86_64 emulator native encode, minterpolate and dashboard selection tests passed. Physical device rendering is not yet validated.
-          HDR10 is experimental; HDR10+, HLG, hardware encoding and 32-bit ABIs remain incomplete.
-          This is a debug-signed prerelease, not a production-signed release. If Android rejects an update due to different signing certificates, back up app data before removing the previous test build.
-          The APK is for private testing. Review FFmpegKit GPL source and redistribution obligations before public distribution.
-          NOTES
-          gh release create "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Radiscale Pro $TAG - Universal Edition" --notes-file /tmp/release-notes.md --prerelease --latest=false
+        run: python3 release/publish.py android "dist/$APK_NAME"

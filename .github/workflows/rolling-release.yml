@@ -1,0 +1,22 @@
+name: Consolidate Radiscale Releases
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['release/publish.py', '.github/workflows/rolling-release.yml']
+permissions:
+  contents: read
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: radiscale-current-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and consolidate published binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release/publish.py migrate

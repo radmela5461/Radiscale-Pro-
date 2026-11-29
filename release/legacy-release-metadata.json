@@ -1,0 +1,38 @@
+[
+  {
+    "tag": "desktop-v0.1.0",
+    "name": "Radiscale Pro Desktop v0.1.0 (Windows x64)",
+    "body": "Private testing preview. Unsigned portable EXE, bundled FFmpeg/FFprobe, software H.264/H.265, motion interpolation, 720p–8K, 60/90/120 FPS. HDR and GPU encoding not implemented. Check GPL source and distribution obligations before public sharing.",
+    "published_at": "2026-11-29T08:06:58Z",
+    "assets": [
+      {
+        "name": "Radiscale_Pro_Desktop_v0.1.0_win64.exe",
+        "digest": "sha256:f2657e57f8a08423a0ff25f6938fe95ed021139bfa3a52ca1d61a1efa1b4581c",
+        "size": 132302128
+      },
+      {
+        "name": "Radiscale_Pro_Desktop_v0.1.0_win64.exe.sha256",
+        "digest": "sha256:0d12cc9ccc35492e019bc7592a8be1ed176787d6e69e2e4a1f702590000c5bd1",
+        "size": 106
+      }
+    ]
+  },
+  {
+    "tag": "v0.7.1",
+    "name": "Radiscale Pro v0.7.1 - Universal Edition",
+    "body": "## Radiscale Pro Universal Edition\nAndroid test build: ARM64 and x86_64, Android 8.0+ target compatibility.\n- Automatic chipset and RAM-based software performance profiles.\n- 720p–8K, 60/90/120 FPS, 15–1000 Mbps target bitrate.\n- Aspect ratio preservation, audio filters, ten-language basic UI, DCIM/radiscale output.\n- Neon dashboard, original launcher vector icon, video-only media permission and persistent file picker selection.\n- Separate source/engine diagnostics and real encoding startup test; optional filter capability checks.\n- v0.7.1: fixed resolution, FPS, codec, color profile and audio bitrate selection. Visible buttons update state and preferences directly.\n\nCI verified APK signature, native architectures and profile tests. Android x86_64 emulator native encode, minterpolate and dashboard selection tests passed. Physical device rendering is not yet validated.\nHDR10 is experimental; HDR10+, HLG, hardware encoding and 32-bit ABIs remain incomplete.\nThis is a debug-signed prerelease, not a production-signed release. If Android rejects an update due to different signing certificates, back up app data before removing the previous test build.\nThe APK is for private testing. Review FFmpegKit GPL source and redistribution obligations before public distribution.\n",
+    "published_at": "2026-11-28T17:31:28Z",
+    "assets": [
+      {
+        "name": "Radiscale_Pro_v0.7.1_debug.apk",
+        "digest": "sha256:e60414125a92ee55ece1a4ccef9e65808498565eceb9e787fd387199bf2d979d",
+        "size": 80850826
+      },
+      {
+        "name": "Radiscale_Pro_v0.7.1_debug.apk.sha256",
+        "digest": "sha256:f1e691b593eb0bb53b3a21375de8c598584973d7d8d3ffa33e7d4409f165476e",
+        "size": 97
+      }
+    ]
+  }
+]
