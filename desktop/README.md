@@ -1,4 +1,4 @@
-# Radiscale Pro Desktop v0.3.1 — GPU-first preview
+# Radiscale Pro Desktop v0.4.0 — GPU-first preview
 
 Default Auto GPU mode probes real H.264/H.265 encode sessions for NVIDIA NVENC, AMD AMF, Intel Quick Sync and Windows Media Foundation. No silent CPU encoder fallback; CPU mode is selectable. Vulkan scaling and D3D11VA decoding are attempted where supported; if unavailable, GPU encoding can still use CPU decoding/filters. Motion interpolation remains CPU-based and defaults off for new settings (frame duplication or dropping instead). Optional sharpness/color/audio filters can also use CPU. No all-GPU or all-device compatibility guarantee. Driver support and actual encode tests determine eligibility.
 
@@ -13,3 +13,6 @@ Uses the exact Android vector logo as the source for PNG and multi-size Windows 
 
 ## v0.3.1 hotfix
 GPU preflight tests exact target dimensions, FPS, bitrate, codec and preset by writing and probing a short MP4. Auto GPU tries compatible backends only, with explicit opt-in CPU fallback; no automatic codec/resolution/FPS downgrade. Hardware can still reject a real source. Mouse wheel works on nested dashboard widgets without changing choice controls; scrollbar remains available. CI includes mocked MF rejection, target and fallback policies, and child-widget scroll tests. Physical Media Foundation device testing remains necessary.
+
+## NVIDIA CUDA Edition v0.4.0
+NVIDIA NVENC now has a separate GPU-resident NVDEC → scale_cuda → NVENC path for SDR, unrotated sources without software pixel filters. CFR output uses FFmpeg timestamp/frame duplication, not AI interpolation. For rotated video or optional motion/color/sharpen filters, CPU decoding/filtering precedes CUDA upload, GPU scaling and NVENC; no GPU-to-CPU roundtrip after scaling. CUDA scaling is mandatory on NVIDIA when GPU scaling is checked; turn it off explicitly to permit CPU scaling with NVENC. CPU encoding only by explicit opt-in. Old backend/recovery preferences reset once on upgrade. Optional NVIDIA device-wide telemetry via nvidia-smi (not per-process). Actual model, driver, codec and resolution limits apply; no blanket GTX/RTX support guarantee. CI asserts bundled CUDA features, command routing and conditionally runs a real GPU test; no physical GPU means skip, not success. FFmpeg/NVENC requires a compatible installed NVIDIA driver, not a separate CUDA Toolkit installation for bundled builds.

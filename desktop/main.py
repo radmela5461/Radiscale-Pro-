@@ -21,12 +21,18 @@ class App(tk.Tk):
             if k in saved:
                 try:v.set(saved[k])
                 except tk.TclError:pass
+        # Reset old CPU recovery preferences once when upgrading to the GPU-first engine.
+        if saved.get("gpu_policy")!=2:
+            self.backend.set(gpu.GPU_AUTO);self.gpu_scale.set(True);self.cpu_fallback.set(False)
         for v in self.saved_vars.values():v.trace_add("write",lambda *args:self.save_settings())
+        self.save_settings()
         self.status=tk.StringVar(value=self.t("Motor kontrol ediliyor…"));self.progress=tk.DoubleVar(value=0)
         self.build();self.protocol("WM_DELETE_WINDOW",self.close);self.after(100,self.poll)
         threading.Thread(target=self.check,daemon=True).start()
+        self.telemetry_stop=threading.Event()
+        threading.Thread(target=self.telemetry,daemon=True).start()
     def t(self,key):return i18n.tr(self.lang,key)
-    def save_settings(self):settings.save({"theme":self.theme,"lang":self.lang,**{k:v.get() for k,v in self.saved_vars.items()}})
+    def save_settings(self):settings.save({"gpu_policy":2,"theme":self.theme,"lang":self.lang,**{k:v.get() for k,v in self.saved_vars.items()}})
     def change_lang(self,event=None):
         self.lang=next(k for k,v in i18n.LANGS.items() if v==self.langbox.get());self.save_settings()
         self.rebuild()
@@ -95,6 +101,7 @@ class App(tk.Tk):
         tk.Button(f,text=self.t("Video seç +"),command=self.pick,bg=CYAN,fg=ACTIVE,pady=9,relief="flat").pack(fill="x")
         m=section("İŞLEM PANELİ",0,1)
         self.gpu_info=tk.Label(m,text=getattr(self,"gpu_summary","GPU …"),bg=CARD,fg=CYAN,wraplength=310,justify="left");self.gpu_info.pack(fill="x")
+        self.gpu_stats_label=tk.Label(m,text=getattr(self,"gpu_stats",""),bg=CARD,fg=MUTED,wraplength=380,justify="left");self.gpu_stats_label.pack(fill="x")
         rings=tk.Frame(m,bg=CARD);rings.pack(fill="x",pady=5)
         self.rings=[dashboard.Ring(rings,self.colors,label) for label in ("FPS","Mbps","%")]
         for ring in self.rings:ring.pack(side="left",fill="x",expand=True)
@@ -156,6 +163,12 @@ class App(tk.Tk):
             usable=gpu.candidates("H.264",gpu.GPU_AUTO)
             self.q.put(("gpu_info",", ".join(usable) if usable else self.t("GPU bulunamadı; CPU seçilebilir.")))
         except Exception as e:self.q.put(("status",str(e)))
+    def telemetry(self):
+        while not self.telemetry_stop.is_set():
+            if self.busy:
+                info=gpu.describe_stats(gpu.nvidia_stats())
+                if info:self.q.put(("gpu_stats",info))
+            self.telemetry_stop.wait(2)
     def pick(self):
         if self.busy:return
         x=filedialog.askopenfilenames(filetypes=[(self.t("Videolar"),"*.mp4 *.mkv *.mov *.avi *.webm *.m4v"),(self.t("Tüm dosyalar"),"*.*")])
@@ -208,12 +221,12 @@ class App(tk.Tk):
                 if dur>0 and opts["hdr"]!="Original stream":
                     import shutil
                     if shutil.disk_usage(dest).free<dur*(opts["rate"]+1)*125000+64*1024*1024:raise OSError("Insufficient free disk space")
-                plans=gpu.render_plans(backends,prefer_scale,allow_cpu)
+                plans=gpu.job_plans(backends,prefer_scale,allow_cpu,v,opts)
                 diagnostics=[]
                 for backend,scaling,decode in plans:
                     if self.stop.is_set():break
                     self.q.put(("progress",100*(n-1)/len(files)))
-                    self.q.put(("status",f"{self.t('İşleniyor')} {n}/{len(files)}: {backend} | "+("Vulkan" if scaling else "CPU scale")+(" | D3D11VA" if decode else "")+(" | CPU motion" if opts["motion"] else "")))
+                    self.q.put(("status",f"{self.t('İşleniyor')} {n}/{len(files)}: {backend} | "+("CUDA scale" if scaling=="cuda" else "Vulkan" if scaling else "CPU scale")+(" | NVDEC" if decode=="cuda" else " | D3D11VA" if decode else " | CPU decode")+(" | CPU motion" if opts["motion"] else "")+(" | CPU filters" if opts["sharp"] or opts["color"]!="Orijinal" else "")))
                     try:
                         self.encode(src,partial,v,dur,opts,backend,scaling,decode,n,len(files))
                         break
@@ -250,12 +263,14 @@ class App(tk.Tk):
     def close(self):
         if self.busy:
             if messagebox.askyesno("Radiscale",self.t("İşlem iptal edilsin mi?")):self.closing=True;self.cancel()
-        else:self.destroy()
+        else:self.telemetry_stop.set();self.destroy()
     def poll(self):
         try:
             while True:
                 k,v=self.q.get_nowait()
-                if k=="gpu_info":
+                if k=="gpu_stats":
+                    self.gpu_stats=v;self.gpu_stats_label.configure(text=v)
+                elif k=="gpu_info":
                     self.gpu_summary=v;self.gpu_info.configure(text=v)
                 elif k=="preview":
                     token,data=v
@@ -266,7 +281,7 @@ class App(tk.Tk):
                 elif k=="ready":self.ready=True;self.status.set(v);self.startbtn.configure(state="normal")
                 elif k=="done":
                     self.busy=False;self.status.set(v[:220]);self.startbtn.configure(state="normal")
-                    if self.closing:self.destroy();return
+                    if self.closing:self.telemetry_stop.set();self.destroy();return
                     (messagebox.showwarning if not v.startswith("1/1") and "\n" in v and v.split("\n",1)[1].strip() else messagebox.showinfo)("Radiscale",v)
                 else:self.status.set(v)
         except queue.Empty:pass

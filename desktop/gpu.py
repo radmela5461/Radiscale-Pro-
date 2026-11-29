@@ -1,5 +1,5 @@
 """Probe real encoder availability, never infer acceleration from brand alone."""
-import functools, subprocess, tempfile
+import functools, subprocess, tempfile, os, shutil
 from pathlib import Path
 import engine
 
@@ -98,3 +98,49 @@ def render_plans(backends,prefer_scale,allow_cpu=False):
         plans.append((b,False,False))
     if allow_cpu and CPU not in backends:plans.append((CPU,False,False))
     return plans
+
+
+NVIDIA="NVIDIA NVENC"
+
+def rotation(video):
+    return float(next((v.get("rotation",0) for v in video.get("side_data_list",[]) if "rotation" in v),video.get("tags",{}).get("rotate",0)))
+
+def nvidia_direct(video,opts):
+    # FFmpeg 7.1's software autorotate and pixel filters cannot operate on CUDA surfaces.
+    return rotation(video)%360==0 and not opts["motion"] and not opts["sharp"] and opts["color"]=="Orijinal"
+
+def job_plans(backends,prefer_scale,allow_cpu,video,opts):
+    """NVIDIA keeps scaled frames on CUDA through NVENC; never silently CPU-scale."""
+    plans=[]
+    for backend in backends:
+        if backend==NVIDIA:
+            if prefer_scale:
+                if nvidia_direct(video,opts):
+                    plans.append((backend,"cuda","cuda"))
+                # CPU decoding/optional filters; upload once, GPU scale and NVENC.
+                plans.append((backend,"cuda",False))
+            else:
+                plans.append((backend,False,False))
+        else:
+            plans.extend(render_plans([backend],prefer_scale,False))
+    if allow_cpu and CPU not in backends:plans.append((CPU,False,False))
+    return plans
+
+def nvidia_stats():
+    """Optional device-wide telemetry, not per-process utilization."""
+    candidates=[shutil.which("nvidia-smi"),str(Path(os.environ.get("SystemRoot",r"C:\Windows"))/"System32"/"nvidia-smi.exe"),str(Path(os.environ.get("ProgramFiles",r"C:\Program Files"))/"NVIDIA Corporation"/"NVSMI"/"nvidia-smi.exe")]
+    path=next((p for p in candidates if p and Path(p).is_file()),None)
+    if not path:return ""
+    try:
+        return engine.run([path,"--query-gpu=name,utilization.gpu,utilization.encoder,utilization.decoder","--format=csv,noheader,nounits"],3).stdout.strip()
+    except (OSError,RuntimeError,subprocess.SubprocessError):return ""
+
+def describe_stats(raw):
+    rows=[]
+    for line in raw.splitlines():
+        parts=[p.strip() for p in line.split(",")]
+        if len(parts)!=4:continue
+        name,compute,enc,dec=parts
+        def pct(v):return v+"%" if v.isdigit() else "—"
+        rows.append(f"{name} | GPU {pct(compute)} · NVENC {pct(enc)} · NVDEC {pct(dec)}")
+    return "\n".join(rows)
