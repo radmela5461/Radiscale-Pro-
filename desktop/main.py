@@ -13,7 +13,7 @@ class App(tk.Tk):
         self.title("Radiscale Pro Desktop v"+engine.VERSION);self.geometry("1080x840");self.minsize(850,720);self.configure(bg=BG)
         self.files=[];self.q=queue.Queue();self.stop=threading.Event();self.proc=None;self.busy=False;self.ready=False;self.closing=False
         self.output=tk.StringVar(value=str(Path.home()/"Videos"/"radiscale"));self.res=tk.StringVar(value="1080P");self.fps=tk.StringVar(value="60");self.rate=tk.StringVar(value="15");self.codec=tk.StringVar(value="H.264");self.color=tk.StringVar(value="Orijinal");self.mode=tk.StringVar(value="Otomatik");self.audio_rate=tk.StringVar(value="320k")
-        self.motion=tk.BooleanVar(value=False);self.sharp=tk.BooleanVar(value=True);self.audio=tk.BooleanVar(value=False)
+        self.motion=tk.BooleanVar(value=False);self.sharp=tk.BooleanVar(value=False);self.audio=tk.BooleanVar(value=False)
         self.backend=tk.StringVar(value=gpu.GPU_AUTO);self.hdr=tk.StringVar(value="SDR");self.gpu_scale=tk.BooleanVar(value=True);self.lang="tr";self.preview_id=0;self.preview_image=None
         self.saved_vars={k:getattr(self,k) for k in ("output","res","fps","rate","codec","color","mode","audio_rate","motion","sharp","audio","backend","hdr","gpu_scale")}
         saved=settings.load();self.lang=saved.get("lang","tr") if saved.get("lang","tr") in i18n.LANGS else "tr"
@@ -21,7 +21,7 @@ class App(tk.Tk):
             if k in saved:
                 try:v.set(saved[k])
                 except tk.TclError:pass
-            v.trace_add("write",lambda *args:self.save_settings())
+        for v in self.saved_vars.values():v.trace_add("write",lambda *args:self.save_settings())
         self.status=tk.StringVar(value=self.t("Motor kontrol ediliyor…"));self.progress=tk.DoubleVar(value=0)
         self.build();self.protocol("WM_DELETE_WINDOW",self.close);self.after(100,self.poll)
         threading.Thread(target=self.check,daemon=True).start()
@@ -31,6 +31,7 @@ class App(tk.Tk):
         self.lang=next(k for k,v in i18n.LANGS.items() if v==self.langbox.get());self.save_settings()
         for w in self.winfo_children():w.destroy()
         self.build()
+        if not self.busy:self.status.set(self.t("FFmpeg ve FFprobe hazır" if self.ready else "Motor kontrol ediliyor…"))
         for f in self.files:self.list.insert("end",Path(f).name)
         if self.files:self.preview(self.files[0])
         self.startbtn.configure(state="normal" if self.ready and not self.busy else "disabled")
@@ -63,7 +64,7 @@ class App(tk.Tk):
         sl=ttk.Scale(a,from_=15,to=1000,command=lambda v:self.rate.set(str(round(float(v)))));sl.set(int(self.rate.get()) if self.rate.get().isdigit() else 15);sl.pack(fill="x")
         for label,var in [("Hareket interpolasyonu (kapalı: kare tekrarı)",self.motion),("Keskinleştirme",self.sharp),("Ses gürültüsü azaltma / normalizasyon",self.audio),("GPU ölçekleme",self.gpu_scale)]:
             tk.Checkbutton(a,text=self.t(label),variable=var,bg=CARD,fg=TEXT,activebackground=CARD,activeforeground=CYAN,selectcolor=BG,anchor="w").pack(fill="x",pady=4)
-        self.label(a,"CPU filtreleri kullanılabilir").pack(anchor="w");self.label(a,"Kayıt konumu").pack(anchor="w")
+        tk.Label(a,text=self.t("CPU filtreleri kullanılabilir"),bg=CARD,fg=TEXT,wraplength=360,justify="left").pack(anchor="w");self.label(a,"Kayıt konumu").pack(anchor="w")
         tk.Entry(a,textvariable=self.output,bg=BG,fg=TEXT,insertbackground=TEXT).pack(fill="x");tk.Button(a,text=self.t("Klasör seç"),command=self.folder).pack(fill="x",pady=4)
         footer=tk.Frame(self,bg=BG,padx=20,pady=12);footer.pack(fill="x")
         self.startbtn=tk.Button(footer,text=self.t("▶ UPSCALE BAŞLAT"),bg=CYAN,fg=BG,relief="flat",font=("Segoe UI",13,"bold"),pady=9,command=self.start,state="disabled");self.startbtn.pack(side="left",fill="x",expand=True)
@@ -98,6 +99,7 @@ class App(tk.Tk):
             engine.command("a","b",**opts)
             requested=self.backend.get();prefer_scale=self.gpu_scale.get()
             if opts["hdr"] not in ("SDR","Original stream") and requested!=gpu.CPU:raise ValueError("HDR10 / HLG experimental conversion requires CPU + H.265.")
+            if opts["hdr"]=="Original stream" and not messagebox.askyesno("Radiscale",self.t("Original stream")+"\n"+self.t("Akış kopyalama: çözünürlük ve FPS değişmez.")):return
             if not self.output.get().strip():raise ValueError("Kayıt klasörü gerekli.")
             dest=Path(self.output.get());dest.mkdir(parents=True,exist_ok=True)
         except Exception as e:messagebox.showerror(self.t("Ayar hatası"),str(e));return
@@ -112,7 +114,8 @@ class App(tk.Tk):
                 dur,v=engine.probe(src)
                 if self.stop.is_set():break
                 name=Path(src).stem[:85]+("_original_" if opts["hdr"]=="Original stream" else "_"+opts["res"]+"_"+str(opts["fps"])+"FPS_")+datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-                final=dest/(name+".mp4");partial=dest/(name+".partial.mp4")
+                ext=".mkv" if opts["hdr"]=="Original stream" else ".mp4"
+                final=dest/(name+ext);partial=dest/(name+".partial"+ext)
                 backends=[gpu.CPU] if opts["hdr"]=="Original stream" else gpu.candidates(opts["codec"],requested)
                 if not backends:raise RuntimeError(self.t("GPU bulunamadı; CPU seçilebilir."))
                 if self.stop.is_set():break
@@ -136,7 +139,7 @@ class App(tk.Tk):
                         partial.unlink(missing_ok=True)
                 else:raise RuntimeError("\n".join(diagnostics)[-1800:])
                 if self.stop.is_set():break
-                partial.replace(final);ok+=1;self.q.put(("progress",100*n/total))
+                partial.replace(final);ok+=1;self.q.put(("progress",100*n/len(files)))
             except Exception as e:errors.append(Path(src).name+": "+str(e))
             finally:
                 self.proc=None
@@ -145,17 +148,17 @@ class App(tk.Tk):
                     except OSError:pass
         self.q.put(("done",(self.t("İptal edildi.")+" " if self.stop.is_set() else "")+f"{ok}/{len(files)} "+self.t("video kaydedildi.")+"\n"+"\n".join(errors)))
     def encode(self,src,partial,v,dur,opts,backend,scaling,decode,n,total):
-                with tempfile.TemporaryFile() as log:
-                    p=subprocess.Popen(engine.command(src,partial,index=int(v["index"]),video=v,backend=backend,gpu_scale=scaling,hw_decode=decode,**opts),stdout=subprocess.PIPE,stderr=log,text=True,encoding="utf-8",errors="replace",creationflags=engine.FLAGS);self.proc=p
-                    if self.stop.is_set():p.terminate()
-                    for line in p.stdout:
-                        if dur>0 and line.startswith("out_time_us="):
-                            try:self.q.put(("progress",100*(n-1+max(0,min(.99,int(line.split("=")[1])/1e6/dur)))/len(files)))
-                            except ValueError:pass
-                    code=p.wait();self.proc=None
-                    if self.stop.is_set():return
-                    if code or not partial.is_file() or not partial.stat().st_size:
-                        log.seek(0);raise RuntimeError(log.read()[-1400:].decode("utf-8","replace") or "FFmpeg hatası")
+        with tempfile.TemporaryFile() as log:
+            p=subprocess.Popen(engine.command(src,partial,index=int(v["index"]),video=v,backend=backend,gpu_scale=scaling,hw_decode=decode,**opts),stdout=subprocess.PIPE,stderr=log,text=True,encoding="utf-8",errors="replace",creationflags=engine.FLAGS);self.proc=p
+            if self.stop.is_set():p.terminate()
+            for line in p.stdout:
+                if dur>0 and line.startswith("out_time_us="):
+                    try:self.q.put(("progress",100*(n-1+max(0,min(.99,int(line.split("=")[1])/1e6/dur)))/total))
+                    except ValueError:pass
+            code=p.wait();self.proc=None
+            if self.stop.is_set():return
+            if code or not partial.is_file() or not partial.stat().st_size:
+                log.seek(0);raise RuntimeError(log.read()[-1400:].decode("utf-8","replace") or "FFmpeg hatası")
     def cancel(self):
         self.stop.set();p=self.proc
         if p is not None and p.poll() is None:

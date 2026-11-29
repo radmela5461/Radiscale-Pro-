@@ -25,7 +25,9 @@ def probe(path):
     d=json.loads(run([tool("ffprobe"),"-v","error","-show_streams","-show_format","-of","json",str(path)]).stdout)
     v=next((s for s in d["streams"] if s.get("codec_type")=="video" and not s.get("disposition",{}).get("attached_pic")),None)
     if v is None:raise ValueError("Video akışı bulunamadı.")
-    return float(d.get("format",{}).get("duration") or v.get("duration") or 0),v
+    try:duration=float(d.get("format",{}).get("duration") or v.get("duration") or 0)
+    except (ValueError,TypeError):duration=0
+    return duration,v
 
 def scale(res):
     l,s=SIZES[res]
@@ -36,7 +38,7 @@ def scale(res):
 def command(src,dst,*,res="1080P",fps=60,rate=15,codec="H.264",color="Orijinal",mode="Otomatik",audio_rate="320k",motion=True,sharp=True,audio=False,index=0,backend="CPU",video=None,gpu_scale=False,hw_decode=False,hdr="SDR"):
     if res not in SIZES or fps not in (60,90,120) or not 15<=rate<=1000:raise ValueError("Çözünürlük, FPS veya bitrate geçersiz.")
     if codec not in ("H.264","H.265") or color not in ("Orijinal","OLED","AMOLED") or mode not in PRESETS or audio_rate not in ("192k","256k","320k","copy"):raise ValueError("Geçersiz profil.")
-    if audio and audio_rate=="copy":raise ValueError("Ses iyileştirme için AAC seçin.")
+    if hdr!="Original stream" and audio and audio_rate=="copy":raise ValueError("Audio filters require AAC.")
     import gpu
     if hdr not in ("SDR","HDR10","HLG","Original stream"):raise ValueError("Invalid HDR mode")
     if hdr=="Original stream":
