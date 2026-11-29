@@ -1,5 +1,6 @@
 """Probe real encoder availability, never infer acceleration from brand alone."""
-import functools, subprocess
+import functools, subprocess, tempfile
+from pathlib import Path
 import engine
 
 BACKENDS={"NVIDIA NVENC":"nvenc","AMD AMF":"amf","Intel Quick Sync":"qsv","Windows Media Foundation":"mf"}
@@ -51,3 +52,49 @@ def dimensions(video,res):
     dar=w/h
     bw,bh=(l,s) if dar>=1 else (s,l)
     return max(2,int(min(bw,bh*dar)//2)*2),max(2,int(min(bh,bw/dar)//2)*2)
+
+
+@functools.lru_cache(maxsize=32)
+def target_available(codec,backend,width,height,fps,rate,mode):
+    """Test the requested dimensions, frame rate, bitrate and actual MP4 output.
+    A small generic startup probe is not sufficient for HEVC/MF or 8K/120.
+    """
+    if backend==CPU:return True
+    try:
+        with tempfile.TemporaryDirectory(prefix="radiscale-gpu-") as tmp:
+            out=Path(tmp)/"probe.mp4"
+            engine.run([engine.tool("ffmpeg"),"-hide_banner","-v","error","-y",
+                "-f","lavfi","-i",f"color=c=black:s={width}x{height}:r={fps}",
+                "-frames:v","6","-an","-c:v",encoder(codec,backend),
+                *flags(backend,mode),"-pix_fmt","nv12","-b:v",f"{rate}M",
+                "-movflags","+faststart",str(out)],35)
+            if not out.is_file() or not out.stat().st_size:return False
+            _,v=engine.probe(out)
+            from fractions import Fraction
+            return (v.get("codec_name")==("hevc" if codec=="H.265" else "h264")
+                    and (v.get("width"),v.get("height"))==(width,height)
+                    and Fraction(v.get("avg_frame_rate","0/1"))==fps)
+    except (OSError,RuntimeError,ValueError,ZeroDivisionError,subprocess.SubprocessError):return False
+
+def target_candidates(codec,requested,video,res,fps,rate,mode,cancelled=lambda:False):
+    if requested==CPU:return [CPU]
+    if requested not in (GPU_AUTO,*BACKENDS):raise ValueError("Invalid GPU backend")
+    w,h=dimensions(video,res)
+    order=list(BACKENDS) if requested==GPU_AUTO else [requested]
+    result=[]
+    for backend in order:
+        if cancelled():break
+        if target_available(codec,backend,w,h,fps,rate,mode):result.append(backend)
+    return result
+
+def render_plans(backends,prefer_scale,allow_cpu=False):
+    """Keep the requested codec/resolution/FPS; CPU only by explicit consent."""
+    plans=[]
+    vulkan=prefer_scale and any(b!=CPU for b in backends) and vulkan_available()
+    for b in backends:
+        if b!=CPU:
+            if vulkan:plans.extend([(b,True,True),(b,True,False)])
+            plans.append((b,False,True))
+        plans.append((b,False,False))
+    if allow_cpu and CPU not in backends:plans.append((CPU,False,False))
+    return plans

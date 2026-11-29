@@ -1,4 +1,4 @@
-# Radiscale Pro Desktop v0.3.0 — GPU-first preview
+# Radiscale Pro Desktop v0.3.1 — GPU-first preview
 
 Default Auto GPU mode probes real H.264/H.265 encode sessions for NVIDIA NVENC, AMD AMF, Intel Quick Sync and Windows Media Foundation. No silent CPU encoder fallback; CPU mode is selectable. Vulkan scaling and D3D11VA decoding are attempted where supported; if unavailable, GPU encoding can still use CPU decoding/filters. Motion interpolation remains CPU-based and defaults off for new settings (frame duplication or dropping instead). Optional sharpness/color/audio filters can also use CPU. No all-GPU or all-device compatibility guarantee. Driver support and actual encode tests determine eligibility.
 
@@ -10,3 +10,6 @@ Additional CI checks: real source/output decoded-frame equality for stream copy;
 
 ## Shared Android design
 Uses the exact Android vector logo as the source for PNG and multi-size Windows ICO, with the icon bundled in the EXE and window. Android palette, rounded panels, live target FPS/bitrate and progress rings, visible selection chips, AMOLED/OLED/light/system themes and a scrollable two-column desktop layout. GPU controls and all twelve languages are retained. CI includes Tk widget interaction and branding tests. Generate assets from source with `python -m pip install pillow==11.3.0` then `python desktop/build_logo.py`.
+
+## v0.3.1 hotfix
+GPU preflight tests exact target dimensions, FPS, bitrate, codec and preset by writing and probing a short MP4. Auto GPU tries compatible backends only, with explicit opt-in CPU fallback; no automatic codec/resolution/FPS downgrade. Hardware can still reject a real source. Mouse wheel works on nested dashboard widgets without changing choice controls; scrollbar remains available. CI includes mocked MF rejection, target and fallback policies, and child-widget scroll tests. Physical Media Foundation device testing remains necessary.

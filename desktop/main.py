@@ -14,8 +14,8 @@ class App(tk.Tk):
         self.files=[];self.q=queue.Queue();self.stop=threading.Event();self.proc=None;self.busy=False;self.ready=False;self.closing=False
         self.output=tk.StringVar(value=str(Path.home()/"Videos"/"radiscale"));self.res=tk.StringVar(value="1080P");self.fps=tk.StringVar(value="60");self.rate=tk.StringVar(value="15");self.codec=tk.StringVar(value="H.264");self.color=tk.StringVar(value="Orijinal");self.mode=tk.StringVar(value="Otomatik");self.audio_rate=tk.StringVar(value="320k")
         self.motion=tk.BooleanVar(value=False);self.sharp=tk.BooleanVar(value=False);self.audio=tk.BooleanVar(value=False)
-        self.backend=tk.StringVar(value=gpu.GPU_AUTO);self.hdr=tk.StringVar(value="SDR");self.gpu_scale=tk.BooleanVar(value=True);self.lang="tr";self.preview_id=0;self.preview_image=None
-        self.saved_vars={k:getattr(self,k) for k in ("output","res","fps","rate","codec","color","mode","audio_rate","motion","sharp","audio","backend","hdr","gpu_scale")}
+        self.backend=tk.StringVar(value=gpu.GPU_AUTO);self.hdr=tk.StringVar(value="SDR");self.gpu_scale=tk.BooleanVar(value=True);self.cpu_fallback=tk.BooleanVar(value=False);self.lang="tr";self.preview_id=0;self.preview_image=None
+        self.saved_vars={k:getattr(self,k) for k in ("output","res","fps","rate","codec","color","mode","audio_rate","motion","sharp","audio","backend","hdr","gpu_scale","cpu_fallback")}
         saved=settings.load();self.theme=saved.get("theme","amoled");self.lang=saved.get("lang","tr") if saved.get("lang","tr") in i18n.LANGS else "tr"
         for k,v in self.saved_vars.items():
             if k in saved:
@@ -84,7 +84,7 @@ class App(tk.Tk):
         b=tk.Frame(canvas,bg=BG,padx=14);window=canvas.create_window(0,0,window=b,anchor="nw")
         b.bind("<Configure>",lambda e:canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.bind("<Configure>",lambda e:canvas.itemconfigure(window,width=e.width))
-        canvas.bind("<MouseWheel>",lambda e:canvas.yview_scroll(-int(e.delta/120),"units"))
+        self.scroll_canvas=canvas;self.wheel_remainder=0
         b.columnconfigure(0,weight=1,uniform="column");b.columnconfigure(1,weight=1,uniform="column")
         def section(title,row,col):
             outer,inner=self.card(b,title);outer.grid(row=row,column=col,sticky="nsew",padx=5,pady=5);return inner
@@ -113,7 +113,7 @@ class App(tk.Tk):
         try:sl.set(max(15,min(1000,int(self.rate.get()))))
         except ValueError:sl.set(15)
         sl.pack(fill="x")
-        for label,var in [("Hareket interpolasyonu (kapalı: kare tekrarı)",self.motion),("Keskinleştirme",self.sharp),("Ses gürültüsü azaltma / normalizasyon",self.audio),("GPU ölçekleme",self.gpu_scale)]:
+        for label,var in [("Hareket interpolasyonu (kapalı: kare tekrarı)",self.motion),("Keskinleştirme",self.sharp),("Ses gürültüsü azaltma / normalizasyon",self.audio),("GPU ölçekleme",self.gpu_scale),("GPU başarısızsa CPU kullan",self.cpu_fallback)]:
             tk.Checkbutton(a,text=self.t(label),variable=var,bg=CARD,fg=TEXT,activebackground=CARD,activeforeground=CYAN,selectcolor=BG,anchor="w",wraplength=310,justify="left").pack(fill="x",pady=5)
         self.label(a,"GPU motoru").pack(anchor="w");r=tk.Frame(a,bg=CARD);r.pack(fill="x");self.combo(r,self.backend,(gpu.GPU_AUTO,*gpu.BACKENDS,gpu.CPU))
         self.label(a,"Performans").pack(anchor="w",pady=(8,2));r=tk.Frame(a,bg=CARD);r.pack(fill="x");self.combo(r,self.mode,tuple(engine.PRESETS))
@@ -121,7 +121,28 @@ class App(tk.Tk):
         out=section("Kayıt konumu",2,0)
         tk.Entry(out,textvariable=self.output,bg=BG,fg=TEXT,insertbackground=TEXT,relief="flat").pack(fill="x",pady=3)
         tk.Button(out,text=self.t("Klasör seç"),command=self.folder,bg=CARD,fg=TEXT,relief="flat",pady=8).pack(fill="x")
+        self.bind_scroll_tree(viewport)
         self.refresh_rings()
+    def bind_scroll_tree(self,root):
+        # A Canvas-only binding does not receive events from nested labels/buttons.
+        tag="RadiscaleScroll"
+        self.bind_class(tag,"<MouseWheel>",self.scroll_wheel)
+        self.bind_class(tag,"<Button-4>",self.scroll_wheel)
+        self.bind_class(tag,"<Button-5>",self.scroll_wheel)
+        def walk(w):
+            tags=w.bindtags()
+            if tag not in tags:w.bindtags((tag,*tags))
+            for child in w.winfo_children():walk(child)
+        walk(root)
+    def scroll_wheel(self,event):
+        if getattr(event,"num",None)==4:steps=-1
+        elif getattr(event,"num",None)==5:steps=1
+        else:
+            self.wheel_remainder+=getattr(event,"delta",0)
+            steps=-int(self.wheel_remainder/120)
+            self.wheel_remainder+=steps*120
+        if steps:self.scroll_canvas.yview_scroll(steps,"units")
+        return "break"
     def refresh_rings(self):
         try:f=int(self.fps.get())
         except ValueError:f=0
@@ -160,15 +181,15 @@ class App(tk.Tk):
         try:
             opts=dict(res=self.res.get(),fps=int(self.fps.get()),rate=int(self.rate.get()),codec=self.codec.get(),color=self.color.get(),mode=self.mode.get(),audio_rate=self.audio_rate.get(),motion=self.motion.get(),sharp=self.sharp.get(),audio=self.audio.get(),hdr=self.hdr.get())
             engine.command("a","b",**opts)
-            requested=self.backend.get();prefer_scale=self.gpu_scale.get()
+            requested=self.backend.get();prefer_scale=self.gpu_scale.get();allow_cpu=self.cpu_fallback.get()
             if opts["hdr"] not in ("SDR","Original stream") and requested!=gpu.CPU:raise ValueError("HDR10 / HLG experimental conversion requires CPU + H.265.")
             if opts["hdr"]=="Original stream" and not messagebox.askyesno("Radiscale",self.t("Original stream")+"\n"+self.t("Akış kopyalama: çözünürlük ve FPS değişmez.")):return
             if not self.output.get().strip():raise ValueError("Kayıt klasörü gerekli.")
             dest=Path(self.output.get());dest.mkdir(parents=True,exist_ok=True)
         except Exception as e:messagebox.showerror(self.t("Ayar hatası"),str(e));return
         self.busy=True;self.stop.clear();self.startbtn.configure(state="disabled");self.progress.set(0)
-        threading.Thread(target=self.render,args=(list(self.files),dest,opts,requested,prefer_scale),daemon=True).start()
-    def render(self,files,dest,opts,requested,prefer_scale):
+        threading.Thread(target=self.render,args=(list(self.files),dest,opts,requested,prefer_scale,allow_cpu),daemon=True).start()
+    def render(self,files,dest,opts,requested,prefer_scale,allow_cpu=False):
         ok=0;errors=[]
         for n,src in enumerate(files,1):
             if self.stop.is_set():break
@@ -179,28 +200,27 @@ class App(tk.Tk):
                 name=Path(src).stem[:85]+("_original_" if opts["hdr"]=="Original stream" else "_"+opts["res"]+"_"+str(opts["fps"])+"FPS_")+datetime.now().strftime("%Y%m%d_%H%M%S_%f")
                 ext=".mkv" if opts["hdr"]=="Original stream" else ".mp4"
                 final=dest/(name+ext);partial=dest/(name+".partial"+ext)
-                backends=[gpu.CPU] if opts["hdr"]=="Original stream" else gpu.candidates(opts["codec"],requested)
-                if not backends:raise RuntimeError(self.t("GPU bulunamadı; CPU seçilebilir."))
+                self.q.put(("status",self.t("GPU çıktı ayarları sınanıyor…")))
+                backends=[gpu.CPU] if opts["hdr"]=="Original stream" else gpu.target_candidates(opts["codec"],requested,v,opts["res"],opts["fps"],opts["rate"],opts["mode"],self.stop.is_set)
+                if not backends and not allow_cpu and not self.stop.is_set():
+                    raise RuntimeError(self.t("GPU seçilen çıktı ayarlarını desteklemiyor.")+" "+f"{opts['codec']} · {opts['res']} · {opts['fps']} FPS · {opts['rate']} Mbps. "+self.t("Başka GPU/codec seçin veya CPU seçeneğini etkinleştirin."))
                 if self.stop.is_set():break
                 if dur>0 and opts["hdr"]!="Original stream":
                     import shutil
                     if shutil.disk_usage(dest).free<dur*(opts["rate"]+1)*125000+64*1024*1024:raise OSError("Insufficient free disk space")
-                plans=[]
-                for backend in backends:
-                    if backend!=gpu.CPU and prefer_scale and gpu.vulkan_available():plans.extend([(backend,True,True),(backend,True,False)])
-                    if backend!=gpu.CPU:plans.append((backend,False,True))
-                    plans.append((backend,False,False))
+                plans=gpu.render_plans(backends,prefer_scale,allow_cpu)
                 diagnostics=[]
                 for backend,scaling,decode in plans:
                     if self.stop.is_set():break
+                    self.q.put(("progress",100*(n-1)/len(files)))
                     self.q.put(("status",f"{self.t('İşleniyor')} {n}/{len(files)}: {backend} | "+("Vulkan" if scaling else "CPU scale")+(" | D3D11VA" if decode else "")+(" | CPU motion" if opts["motion"] else "")))
                     try:
                         self.encode(src,partial,v,dur,opts,backend,scaling,decode,n,len(files))
                         break
                     except Exception as exc:
-                        diagnostics.append(str(exc))
+                        diagnostics.append(backend+": "+str(exc))
                         partial.unlink(missing_ok=True)
-                else:raise RuntimeError("\n".join(diagnostics)[-1800:])
+                else:raise RuntimeError(self.t("Kodlama başarısız. Başka GPU/codec veya CPU deneyin.")+"\n"+"\n".join(diagnostics)[-1000:])
                 if self.stop.is_set():break
                 partial.replace(final);ok+=1;self.q.put(("progress",100*n/len(files)))
             except Exception as e:errors.append(Path(src).name+": "+str(e))
@@ -247,7 +267,7 @@ class App(tk.Tk):
                 elif k=="done":
                     self.busy=False;self.status.set(v[:220]);self.startbtn.configure(state="normal")
                     if self.closing:self.destroy();return
-                    messagebox.showinfo("Radiscale",v)
+                    (messagebox.showwarning if not v.startswith("1/1") and "\n" in v and v.split("\n",1)[1].strip() else messagebox.showinfo)("Radiscale",v)
                 else:self.status.set(v)
         except queue.Empty:pass
         self.refresh_rings()
