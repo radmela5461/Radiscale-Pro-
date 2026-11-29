@@ -6,7 +6,7 @@
 
 Android • Windows | Offline FFmpeg Engine | Neon Dashboard
 
-[**Güncel sürümü indir — Android APK & Windows EXE**](https://github.com/radmela5461/Radiscale-Pro-/releases/tag/current)
+[**Güncel sürümü indir — Android APK & Windows EXE**](https://github.com/radmela5461/Radiscale-Pro-/releases)
 
 [Android kaynak kodu](https://github.com/radmela5461/Radiscale-Pro-/tree/main/app) · [Windows kaynak kodu](https://github.com/radmela5461/Radiscale-Pro-/tree/desktop/desktop) · [Derleme ve testler](https://github.com/radmela5461/Radiscale-Pro-/actions)
 
@@ -28,7 +28,7 @@ Projenin amacı, komut satırı üzerinden yapılan video dönüştürme işleml
 
 ## 2. İndirme ve platform desteği
 
-Tüm dağıtımlar için tek [güncel Releases sayfası](https://github.com/radmela5461/Radiscale-Pro-/releases/tag/current) kullanılır. Android ve Windows bağımsız sürüm numaralarıyla aynı yayında bulunur.
+Tüm dağıtımlar için tek [güncel Releases sayfası](https://github.com/radmela5461/Radiscale-Pro-/releases) kullanılır. Android ve Windows bağımsız sürüm numaralarıyla aynı yayında bulunur.
 
 | Platform | Son doğrulanan sürüm* | Hedef sistem | Dosya türü |
 | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ Tüm dağıtımlar için tek [güncel Releases sayfası](https://github.com/radm
 
 *29 Kasım 2026 itibarıyla doğrulanan sürümler. Sonraki güncellemelerde gerçek sürüm numarası ve dosya adı için Releases sayfasına bakınız.*
 
-- [**Android ve Windows için indirme merkezi**](https://github.com/radmela5461/Radiscale-Pro-/releases/tag/current)
+- [**Android ve Windows için indirme merkezi**](https://github.com/radmela5461/Radiscale-Pro-/releases)
 - Depo özeldir; dosyaları indirmek için yetkili GitHub hesabıyla giriş gerekebilir.
 - Android APK debug imzalıdır. Windows EXE üretim sertifikasıyla imzalanmamıştır.
 - GitHub'ın otomatik oluşturduğu Source code ZIP ve TAR.GZ dosyaları kurulabilir uygulamalar değildir.
@@ -214,7 +214,7 @@ Windows Desktop Edition iki sütunlu koyu neon kontrol paneli, dosya listesi, i�
 
 ### Android
 
-1. [Güncel yayın](https://github.com/radmela5461/Radiscale-Pro-/releases/tag/current) sayfasından APK dosyasını indir.
+1. [Güncel yayın](https://github.com/radmela5461/Radiscale-Pro-/releases) sayfasından APK dosyasını indir.
 2. Android'in kurulum onay ekranından kurulumu tamamla. Yalnızca güvendiğin kaynaktan gelen APK'yı yükle.
 3. İlk açılışta istenen video erişim iznini değerlendir. İzin verilmezse sistem dosya seçicisiyle tekil dosya erişimi hâlâ kullanılabilir.
 4. Motor hazır olana kadar bekle.
@@ -226,7 +226,7 @@ Android 10 ve sonrası MediaStore, Android 8–9 ise eski depolama izinleri ve m
 
 ### Windows
 
-1. Aynı [güncel yayın](https://github.com/radmela5461/Radiscale-Pro-/releases/tag/current) sayfasından win64 EXE dosyasını indir.
+1. Aynı [güncel yayın](https://github.com/radmela5461/Radiscale-Pro-/releases) sayfasından win64 EXE dosyasını indir.
 2. EXE dosyasını çalıştır. Kurulum sihirbazı veya ayrı Python kurulumu gerekmez.
 3. Bir veya birden fazla video seç.
 4. Çıktı ayarlarını, performans modunu ve kayıt konumunu belirle.
@@ -300,7 +300,7 @@ GitHub Actions, Android ve Windows dağıtımlarını birbirinden bağımsız de
 
 - Android: CPU profili ve onarım karar testleri, Android 34 x86_64 emülatöründe native video kodlama ve minterpolate testi, arayüz seçim durumları, ayar kaydı, render parametreleri, APK imzası ve ARM64/x86_64 kütüphane kontrolleri.
 - Windows: yatay ve dikey videonun 720p/60 FPS dönüştürülmesi, geçersiz ayar testi ve paketlenmiş EXE motor başlangıç testi.
-- Yayınlama: doğrulanmış yeni dosya ortak current yayınına eklenir; aynı platformun önceki dosyası kaldırılır. Diğer platform korunur. Yeni paket için ilgili platformun sürüm numarası artırılır.
+- Yayınlama: GitHub değiştirilemez yayın koruması nedeniyle yeni benzersiz etiket altında iki platformun doğrulanmış dosyası taslakta hazırlanır ve yayınlanır. Önceki yayın ancak iki dosya doğrulandıktan sonra kaldırılır. Sabit adres /releases kullanılır; Git etiketleri korunur. Yeni paket için ilgili platformun sürüm numarası artırılır.
 - SHA-256 değerleri ayrı indirme dosyaları yerine yayın açıklamasında gösterilir. Eski Git etiketleri ve kaynak geçmişi korunur.
 
 Son doğrulanan [Android derlemesi](https://github.com/radmela5461/Radiscale-Pro-/actions/runs/46241732079) ve [Windows derlemesi](https://github.com/radmela5461/Radiscale-Pro-/actions/runs/46241784537) başarılıdır. Bu sonuçlar tüm fiziksel cihazlar ve tüm çıktı kombinasyonları için performans veya kararlılık garantisi değildir.
@@ -363,6 +363,10 @@ FFmpeg full GPL paketleri, x264/x265 ve diğer bağımlılıklar kendi lisans ko
 
 Android ve Windows için yerel, özelleştirilebilir video işleme.
 
-[**Güncel sürüm**](https://github.com/radmela5461/Radiscale-Pro-/releases/tag/current) · [**Geliştirme ve testler**](https://github.com/radmela5461/Radiscale-Pro-/actions)
+[**Güncel sürüm**](https://github.com/radmela5461/Radiscale-Pro-/releases) · [**Geliştirme ve testler**](https://github.com/radmela5461/Radiscale-Pro-/actions)
 
 </div>
+
+### Windows GPU-first geliştirme dalı
+
+Desktop v0.2.1 kaynak kodunda gerçek kodlama ön sınamasıyla NVIDIA NVENC / AMD AMF / Intel Quick Sync / Windows Media Foundation seçimi, uygun olduğunda Vulkan ölçekleme ve D3D11VA çözme denemesi, 12 dilde temel arayüz, video kare önizlemesi ve kalıcı ayarlar eklendi. GPU bulunmazsa otomatik CPU kodlama yapılmaz; CPU modu açıkça seçilebilir. Hareket interpolasyonu, ses ve bazı görüntü filtreleri CPU kullanır. Deneysel SDR→PQ/HLG dönüşümü CPU HEVC gerektirir; orijinal akış MKV kopyalama çözünürlüğü veya FPS'yi değiştirmez. HDR10+ dinamik metadata yeniden kodlaması, neural upscale ve fiziksel GPU doğrulaması henüz tamamlanmadı. Bu özellikler yeni EXE'nin CI testleri ve yayın işlemi tamamlanana kadar yayınlanmış sürüm olarak kabul edilmemelidir. Ayrıntılar: [Desktop README](https://github.com/radmela5461/Radiscale-Pro-/blob/desktop/desktop/README.md).
