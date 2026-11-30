@@ -1,0 +1,148 @@
+name: Radiscale Microsoft Store MSIX
+on:
+  push:
+    branches: [desktop]
+    paths: ['store/**', '.github/workflows/store-msix.yml']
+  workflow_dispatch:
+    inputs:
+      store_submission:
+        description: 'Build unsigned Store submission package (not a test identity)'
+        type: boolean
+        default: false
+      identity_name:
+        description: 'Exact Package/Identity/Name from Partner Center'
+        type: string
+        required: false
+      publisher:
+        description: 'Exact Package/Identity/Publisher from Partner Center (CN=...)'
+        type: string
+        required: false
+      publisher_display_name:
+        description: 'Exact Publisher display name from Partner Center'
+        type: string
+        required: false
+      package_version:
+        description: 'Store version (e.g. 1.4.0.0); fourth component must be zero'
+        type: string
+        default: '1.4.0.0'
+      license_review_complete:
+        description: 'Confirm corresponding source, redistribution licenses and notices have been reviewed'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/desktop'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      STORE_BUILD: ${{ inputs.store_submission || false }}
+      STORE_NAME: ${{ inputs.identity_name }}
+      STORE_PUBLISHER: ${{ inputs.publisher }}
+      STORE_DISPLAY: ${{ inputs.publisher_display_name }}
+      STORE_VERSION: ${{ inputs.package_version || '1.4.0.0' }}
+      LICENSE_REVIEW: ${{ inputs.license_review_complete || false }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Validate submission inputs
+        shell: pwsh
+        run: |
+          python store/package_msix.py --validate-only
+          if ($LASTEXITCODE -ne 0) { throw 'Invalid Store inputs' }
+      - name: Download pinned FFmpeg and preserve license notices
+        shell: pwsh
+        run: |
+          $zip=Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
+          Invoke-WebRequest 'https://github.com/GyanD/codexffmpeg/releases/download/7.1.1/ffmpeg-7.1.1-full_build.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne 'D760E1B3574402ED18B4865851F87D87E73965A982E6453212DF8621FED1C508') { throw 'FFmpeg checksum mismatch' }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP -Force
+          $root=Join-Path $env:RUNNER_TEMP 'ffmpeg-7.1.1-full_build'
+          New-Item -ItemType Directory desktop/bin, store-notices -Force | Out-Null
+          Copy-Item "$root/bin/ffmpeg.exe","$root/bin/ffprobe.exe" desktop/bin/
+          $licenses=@(Get-ChildItem $root -File -Recurse | Where-Object {$_.Name -match '^(LICENSE|COPYING|NOTICE)([._-].*)?$'})
+          if (!$licenses.Count) { throw 'FFmpeg archive license notice missing' }
+          foreach ($l in $licenses) { Copy-Item $l.FullName ("store-notices/ffmpeg-"+$l.Name) -Force }
+          & desktop/bin/ffmpeg.exe -version 2>&1 | Out-File -Encoding utf8 store-notices/ffmpeg-version.txt
+          & desktop/bin/ffmpeg.exe -buildconf 2>&1 | Out-File -Encoding utf8 store-notices/ffmpeg-buildconf.txt
+      - run: python -m pip install pillow==11.3.0 pyinstaller==6.11.1
+      - run: python desktop/build_logo.py
+      - name: Existing real conversion and UI tests
+        run: python -m unittest discover -s desktop -p "test_*.py" -v
+      - name: MSIX staging tests
+        run: python -m unittest discover -s store -p "test_*.py" -v
+      - name: Build native Windows application (directory layout)
+        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name RadiscalePro --icon desktop/assets/radiscale.ico --add-data "desktop/assets/radiscale_logo.png:assets" --add-data "desktop/assets/radiscale.ico:assets" --add-binary "desktop/bin/ffmpeg.exe:." --add-binary "desktop/bin/ffprobe.exe:." desktop/main.py
+      - name: Build and validate MSIX package
+        shell: pwsh
+        run: |
+          python store/package_msix.py
+          if ($LASTEXITCODE -ne 0) { throw 'MSIX staging failed' }
+          $sdk=Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'x64\makeappx.exe') } | Sort-Object {[version]$_.Name} -Descending | Select-Object -First 1
+          if (!$sdk) { throw 'Windows SDK MakeAppx not found' }
+          $make=Join-Path $sdk.FullName 'x64\makeappx.exe'
+          $sign=Join-Path $sdk.FullName 'x64\signtool.exe'
+          New-Item -ItemType Directory store-out -Force | Out-Null
+          & $make pack /d store-stage /p store-out/RadiscalePro.msix /h SHA256 /o
+          if ($LASTEXITCODE -ne 0) { throw 'MakeAppx pack failed' }
+          & $make unpack /p store-out/RadiscalePro.msix /d store-unpacked /o
+          if ($LASTEXITCODE -ne 0) { throw 'MakeAppx unpack failed' }
+          python store/smoke_package.py store-unpacked
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged app smoke failed' }
+          # Never use Store identity with a locally generated signing certificate.
+          # Sign a separate test-identity package and install only on this CI runner.
+          python store/package_msix.py --test-identity --stage store-test-stage
+          if ($LASTEXITCODE -ne 0) { throw 'Test staging failed' }
+          & $make pack /d store-test-stage /p store-test.msix /h SHA256 /o
+          if ($LASTEXITCODE -ne 0) { throw 'Test package creation failed' }
+          $cert=New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=RadiscaleCIOnly' -CertStoreLocation Cert:\CurrentUser\My -KeyExportPolicy NonExportable
+          Export-Certificate -Cert $cert -FilePath store-test.cer | Out-Null
+          Import-Certificate -FilePath store-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          try {
+            & $sign sign /fd SHA256 /sha1 $cert.Thumbprint /s My store-test.msix
+            if ($LASTEXITCODE -ne 0) { throw 'CI test signing failed' }
+            Add-AppxPackage -Path (Resolve-Path store-test.msix).Path -ErrorAction Stop
+            $app=Get-AppxPackage -Name Radiscale.CIOnly
+            if (!$app) { throw 'Test package not registered' }
+            $id=$app.PackageFamilyName+'!RadiscalePro'
+            Start-Process explorer.exe -ArgumentList "shell:AppsFolder\$id"
+            $deadline=(Get-Date).AddSeconds(35)
+            do {
+              Start-Sleep -Seconds 2
+              $proc=Get-Process RadiscalePro -ErrorAction SilentlyContinue | Where-Object {$_.Path -like "$($app.InstallLocation)*"}
+            } until ($proc -or (Get-Date) -gt $deadline)
+            if (!$proc) { throw 'Installed app launch not observed' }
+            Start-Sleep -Seconds 4
+            if (!(Get-Process -Id $proc[0].Id -ErrorAction SilentlyContinue)) { throw 'Installed application exited unexpectedly' }
+            'Installed test package launched.' | Out-File store-out/install-test.txt
+          } finally {
+            Get-Process RadiscalePro -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Get-AppxPackage -Name Radiscale.CIOnly | Remove-AppxPackage -ErrorAction SilentlyContinue
+            Remove-Item "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
+            Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
+          }
+          Copy-Item store-stage/AppxManifest.xml store-out/manifest.xml
+          Get-FileHash store-out/RadiscalePro.msix -Algorithm SHA256 | Format-List | Out-File store-out/sha256.txt
+      - name: Upload validation report (no redistributable binaries)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Radiscale-MSIX-validation
+          path: |
+            store-out/*.txt
+            store-out/manifest.xml
+            store-notices/*.txt
+          if-no-files-found: warn
+      - name: Upload Store submission candidate (unsigned)
+        if: inputs.store_submission == true && inputs.license_review_complete == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: Radiscale-Store-MSIX
+          path: |
+            store-out/RadiscalePro.msix
+            store-out/sha256.txt
+          if-no-files-found: error
